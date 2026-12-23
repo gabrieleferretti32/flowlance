@@ -211,6 +211,14 @@ const COSTRUTTORI = [
     quello che esce porta scritto da dove viene.
   */
   "src/lib/fisco/derivati/registro.ts",
+  /*
+    Il quarto: il riallineamento dei valori copiati. Non costruisce
+    impostazioni da zero — le **corregge** — ma fa esattamente il mestiere per
+    cui i costruttori sono esentati: prende il valore dai parametri dell'anno e
+    lo scrive nel gemello. È l'unico posto in cui quella scrittura avviene
+    dopo la nascita della riga, ed è il motivo per cui esiste.
+  */
+  "src/lib/fisco/valori-di-legge.ts",
 ];
 
 /**
@@ -315,8 +323,14 @@ describe("nessuna costante di legge letta da due fonti", () => {
       "La scelta fra l'importo di legge e quello dichiarato sta nel registro dei derivati.\n" +
         "Era ricopiata in motore.ts, scadenze.ts e spiegazioni.ts: tre ternari identici che\n" +
         "nessuno teneva insieme. `impostazioni.ts` la legge ancora per allineare il campo\n" +
-        "alla gestione scelta, che è una scrittura e non un calcolo.",
-    ).toEqual(["src/lib/fisco/derivati/registro.ts", "src/lib/fisco/impostazioni.ts"]);
+        "alla gestione scelta, che è una scrittura e non un calcolo, e\n" +
+        "`valori-di-legge.ts` lo riallinea ai parametri dell'anno, che è la stessa\n" +
+        "scrittura fatta dopo che la riga è nata.",
+    ).toEqual([
+      "src/lib/fisco/derivati/registro.ts",
+      "src/lib/fisco/impostazioni.ts",
+      "src/lib/fisco/valori-di-legge.ts",
+    ]);
   });
 
   it("le letture ammesse portano tutte un motivo, e nessuna è rimasta senza uso", () => {
@@ -354,6 +368,9 @@ const SCRIVONO_I_CAMPI = [
   "src/lib/dati/vetrina.ts",
   "src/lib/fisco/fixture.ts",
   "src/lib/fisco/derivati/registro.ts",
+  // Scrive `contributiFissi` e `aliquotaGestioneSeparata` dentro le
+  // impostazioni, come `impostazioni.ts`: non li usa per calcolare.
+  "src/lib/fisco/valori-di-legge.ts",
   ...PARAMETRI_DI_LEGGE,
 ];
 

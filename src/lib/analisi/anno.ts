@@ -28,6 +28,7 @@ import {
   impostazioniPrecedenti,
 } from "@/lib/fisco/impostazioni";
 import { parametriDi } from "@/lib/fisco/parametri";
+import { conValoriDiLegge } from "@/lib/fisco/valori-di-legge";
 import type {
   Costo,
   Fattura,
@@ -147,9 +148,27 @@ export function calcolaAnno(
   // sull'anno censito più recente, e le impostazioni predefinite ne erediterebbero
   // l'anno. Il motore filtra i documenti su `impostazioni.anno`, quindi un anno
   // sbagliato qui significa il prospetto di un altro anno, senza alcun errore.
+  /*
+    **Qui i valori di legge copiati si riallineano, e qui soltanto.**
+
+    Non una riga sola ma tutta la tabella delle impostazioni, perché il motore
+    non legge solo l'anno richiesto: ogni documento si calcola con le
+    impostazioni del **suo** anno (`impostazioniPerAnno`), e una fattura del
+    2027 su una riga 2027 rimasta indietro uscirebbe con il limite e le soglie
+    di prima. Riallineare solo l'anno guardato avrebbe lasciato aperta
+    esattamente la strada che il riallineamento serve a chiudere.
+
+    Gli anni chiusi non si toccano: lo decide `riallineaValoriDiLegge`, a cui
+    basta sapere quali lo sono. Vedi `valori-di-legge.ts`.
+  */
+  const riallineate = archivio.impostazioni.map((i) =>
+    conValoriDiLegge(i, parametriDi(i.anno), {
+      chiuso: archivio.chiusure.some((c) => c.anno === i.anno),
+    }),
+  );
   const impostazioni: Impostazioni =
-    archivio.impostazioni.find((i) => i.anno === anno) ??
-    impostazioniDaPrecedente(parametri, anno, impostazioniPrecedenti(anno, archivio.impostazioni));
+    riallineate.find((i) => i.anno === anno) ??
+    impostazioniDaPrecedente(parametri, anno, impostazioniPrecedenti(anno, riallineate));
   const entrata = riportoInIngresso ?? riportoVuoto(anno - 1);
   const chiusura = archivio.chiusure.find((c) => c.anno === anno) ?? null;
 
@@ -160,7 +179,7 @@ export function calcolaAnno(
     note: archivio.note,
     costi: archivio.costi,
     versamenti: archivio.versamenti,
-    impostazioniPerAnno: archivio.impostazioni,
+    impostazioniPerAnno: riallineate,
     creditoAnnoPrecedente: entrata.creditoImposte,
     accontiDelPrecedente,
     oggi,

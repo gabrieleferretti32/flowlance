@@ -3,9 +3,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo } from "react";
 import { catenaAnni, type AnnoCalcolato, type ArchivioPerAnni } from "@/lib/analisi/anno";
-import { impostazioniPredefinite } from "@/lib/fisco/impostazioni";
-import { parametriDi } from "@/lib/fisco/parametri";
-import type { Impostazioni } from "@/lib/fisco/tipi";
 import { archivio } from "./archivio";
 import {
   chiavePercorso,
@@ -50,14 +47,14 @@ export function useArchivioVuoto(): boolean | undefined {
   return useLiveQuery(() => archivio().vuoto(), []);
 }
 
-export function useImpostazioni(anno: number): Impostazioni | undefined {
-  const salvate = useLiveQuery(() => archivio().impostazioni.leggi(anno), [anno]);
-  return useMemo(() => {
-    if (salvate) return salvate;
-    if (salvate === undefined) return undefined;
-    return { ...impostazioniPredefinite(parametriDi(anno)), anno };
-  }, [salvate, anno]);
-}
+/*
+  `useImpostazioni` stava qui e non la chiamava nessuno: le schermate passano
+  tutte da `useCalcoloAnno`. Un gancio di lettura inutilizzato non è innocuo —
+  è una seconda strada per arrivare alle impostazioni, e questa non passava dal
+  riallineamento dei valori di legge. La prima schermata che l'avesse usata
+  avrebbe mostrato soglie diverse da quelle con cui il motore calcolava, senza
+  che niente lo dicesse. Vedi `valori-di-legge.ts`.
+*/
 
 /**
  * Il calcolo completo di un anno, ricavato dai dati grezzi.

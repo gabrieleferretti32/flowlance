@@ -45,6 +45,7 @@ import {
   type DefinizioneCampo,
 } from "@/lib/fisco/parametri-utente";
 import { controllaScaglioni } from "@/lib/fisco/addizionali";
+import { riallineaValoriDiLegge } from "@/lib/fisco/valori-di-legge";
 import { ALIQUOTA_BASE_REGIONALE, REGIONI, regioneDi } from "@/lib/fisco/regioni";
 import { frazioneDaPercentuale } from "@/lib/fisco/aritmetica";
 import type { CampoAddizionale } from "@/lib/fisco/parametri-utente";
@@ -83,6 +84,19 @@ export function SchermataParametri() {
   const mancanti = campi.filter((c) => !dichiarato(imp, c.campo));
   const ereditate = campi.filter((c) => ereditato(imp, c.campo));
   const bloccanti = aliquoteIrpefNonDichiarate(imp);
+  /*
+    Quello che il riallineamento dei valori di legge **non** tocca.
+
+    Le impostazioni che arrivano da `useCalcoloAnno` sono già riallineate: il
+    limite, le soglie e gli scaglioni sono quelli dell'anno, e di quello non
+    c'è niente da dire. Resta da dire il contrario — i numeri che l'app ha
+    lasciato com'erano perché il valore giusto non sta in nessun parametro: un
+    importo ridotto di contributi fissi, un'aliquota deliberata da una regione.
+    Vedi `valori-di-legge.ts`.
+  */
+  const daRicontrollare = riallineaValoriDiLegge(imp, calcolo.parametri, {
+    chiuso: calcolo.chiuso,
+  }).daRicontrollare;
 
   return (
     <Guscio
@@ -91,6 +105,24 @@ export function SchermataParametri() {
     >
       <div className="mx-auto max-w-3xl space-y-4">
         <AvvisoParametri anno={anno} />
+
+        {daRicontrollare.length > 0 && (
+          <Card className="border border-attenzione/25 bg-attenzione-tenue">
+            <CardCorpo className="space-y-2 py-4">
+              <p className="flex items-start gap-2 text-etichetta font-semibold text-[#B8791A]">
+                <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                Da ricontrollare per il {anno}
+              </p>
+              <ul className="space-y-2 pl-6">
+                {daRicontrollare.map((v) => (
+                  <li key={v.campo} className="text-etichetta text-[#B8791A]">
+                    <span className="font-medium">{v.etichetta}.</span> {v.testo}
+                  </li>
+                ))}
+              </ul>
+            </CardCorpo>
+          </Card>
+        )}
 
         <Card>
           <CardCorpo>

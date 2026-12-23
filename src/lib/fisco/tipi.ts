@@ -225,6 +225,18 @@ export type ParametriAnno = {
    * legge vigente, di nuovo 35.000 se la manovra passa — e solo per il 2027.
    */
   limiteRedditoDipendente: number;
+  /**
+   * Entro quando regioni e comuni devono adeguare le addizionali, in ISO.
+   *
+   * Esiste solo negli anni in cui gli scaglioni IRPEF si spostano: chi delibera
+   * un'aliquota a scaglioni l'ha costruita sui limiti vecchi, e una legge che
+   * li cambia gli dà un termine per rifarla. Serve a dire a chi ha dichiarato
+   * la sua aliquota che quella delibera può cambiare — **non** a spostarla da
+   * soli, che sarebbe inventare un atto amministrativo.
+   *
+   * Assente dove nessun termine è stato fissato.
+   */
+  termineAdeguamentoAddizionali?: string;
   /** Frazione del limite oltre la quale scatta l'avviso preventivo. */
   sogliaAvviso: number;
   aliquotaSostitutiva: number;

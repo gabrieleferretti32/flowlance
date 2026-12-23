@@ -11,6 +11,7 @@ import {
   impostazioniPrecedenti,
 } from "@/lib/fisco/impostazioni";
 import { parametriDi } from "@/lib/fisco/parametri";
+import { conValoriDiLegge } from "@/lib/fisco/valori-di-legge";
 import {
   conComune,
   conEreditaConfermata,
@@ -516,7 +517,20 @@ export async function eliminaVocePatrimonio(voce: VocePatrimonio) {
  */
 export async function impostazioniDellAnno(anno: number): Promise<Impostazioni> {
   const esistenti = await archivio().impostazioni.leggi(anno);
-  if (esistenti) return esistenti;
+  if (esistenti) {
+    /*
+      Anche la scrittura riparte dai valori di legge dell'anno, come la lettura.
+
+      Senza, salvare il proprio comune avrebbe riscritto in archivio la riga
+      con dentro le soglie vecchie: il calcolo le avrebbe riallineate di nuovo
+      alla lettura successiva, quindi nessun numero sarebbe uscito sbagliato,
+      ma l'archivio avrebbe continuato a portarsi dietro una copia che diverge
+      da quello che l'app usa. Due versioni dello stesso numero, una delle
+      quali non la guarda nessuno: è il modo in cui questi difetti ricominciano.
+    */
+    const chiusura = await archivio().chiusure.leggi(anno);
+    return conValoriDiLegge(esistenti, parametriDi(anno), { chiuso: Boolean(chiusura) });
+  }
 
   const tutte = await archivio().impostazioni.tutti();
   return impostazioniDaPrecedente(parametriDi(anno), anno, impostazioniPrecedenti(anno, tutte));

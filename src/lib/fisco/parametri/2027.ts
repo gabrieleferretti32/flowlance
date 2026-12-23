@@ -118,6 +118,14 @@ export function parametri2027(manovra: boolean): ParametriAnno {
       per il 2025 e il 2026 e scade con loro.
     */
     limiteRedditoDipendente: manovra ? 35_000 : 30_000,
+    /*
+      Il termine per adeguare le addizionali (commi 795-797 nel testo della
+      Camera) esiste solo se la manovra passa: è lì che gli scaglioni si
+      spostano, ed è per quello che regioni e comuni hanno bisogno di tempo.
+      A manovra spenta non c'è nessun termine, perché non c'è niente da
+      adeguare.
+    */
+    ...(manovra ? { termineAdeguamentoAddizionali: "2027-02-15" } : {}),
 
     /*
       ─── Stime INPS 2027 ───────────────────────────────────────────────────
