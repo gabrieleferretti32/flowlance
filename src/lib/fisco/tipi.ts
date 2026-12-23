@@ -730,7 +730,7 @@ export type CostoCalcolato = Costo & {
  * nessun altro. Un elenco chiuso invece di due numeri liberi perché un anno
  * scritto a mano è un anno che prima o poi non coincide con nessuna proposta.
  */
-export type BiennioCpb = "2024-2025" | "2025-2026" | "2026-2027";
+export type BiennioCpb = "2024-2025" | "2025-2026" | "2026-2027" | "2027-2028";
 
 /**
  * Primo ingresso o rinnovo senza interruzione.

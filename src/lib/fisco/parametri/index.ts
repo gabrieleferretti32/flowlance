@@ -38,6 +38,20 @@ export const ANNO_DEFINITIVO_PIU_RECENTE = Math.max(
     .map((p) => p.anno),
 );
 
+/**
+ * L'anno censito ma non ancora definitivo, se c'è: quello che sta aspettando.
+ *
+ * Serve a dire **perché** il simulatore pubblico non è su quell'anno, che è
+ * una domanda che si fa chi apre la pagina a gennaio e legge l'anno prima.
+ * `null` quando l'anno dopo il più recente definitivo non è ancora censito:
+ * allora non c'è niente in attesa, c'è solo un anno che non esiste.
+ */
+export function annoInAttesa(): number | null {
+  const prossimo = ANNO_DEFINITIVO_PIU_RECENTE + 1;
+  const par = PARAMETRI_PER_ANNO[prossimo];
+  return par?.provvisorio ? prossimo : null;
+}
+
 /** I parametri dell'anno sono provvisori: ereditati da un anno precedente. */
 export function parametriProvvisori(anno: number): boolean {
   return parametriDi(anno).provvisorio;
