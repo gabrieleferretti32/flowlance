@@ -6,6 +6,7 @@
  * In regime forfettario resta tutto a zero — niente IVA in fattura, niente
  * detrazione sugli acquisti — e la schermata si nasconde.
  */
+import { applicaIva } from "./doppio-binario";
 import { nonNegativo, round2, somma } from "./aritmetica";
 import { annoDi, meseDi } from "./documenti";
 import type { CostoCalcolato, FatturaCalcolata, Impostazioni, ParametriAnno } from "./tipi";
@@ -77,7 +78,12 @@ export function calcolaIva(
   note: NotaCalcolata[] = [],
 ): LiquidazioneIva {
   const anno = imp.anno;
-  const applicabile = imp.regime !== "forfettario";
+  /*
+    Non più «non sei forfettario», ma «applichi l'IVA»: dal 2027 le due cose si
+    separano, e un forfettario sopra la soglia IVA ha liquidazioni, LIPE,
+    dichiarazione annuale e acconto di dicembre come chiunque altro.
+  */
+  const applicabile = applicaIva(imp);
   const mensile = imp.periodicitaIva === "mensile";
 
   // Le note seguono la data del documento come le fatture, e tolgono dal debito

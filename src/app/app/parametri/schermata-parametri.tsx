@@ -20,6 +20,7 @@ import {
 import { Guscio } from "@/components/guscio/guscio";
 import { AvvisoParametri } from "@/components/fisco/avviso-parametri";
 import { SezioneCassa } from "./sezione-cassa";
+import { SezioneIva } from "./sezione-iva";
 import { SezioneConcordato } from "./sezione-concordato";
 import {
   confermaEredita,
@@ -219,6 +220,13 @@ export function SchermataParametri() {
           cui tutte le righe sotto si applicano.
         */}
         <SezioneCassa impostazioni={imp} anno={anno} />
+
+        {/*
+          L'IVA dopo la cassa e prima delle aliquote: decide se le fatture
+          dell'anno portano l'IVA, e non compare affatto negli anni in cui il
+          doppio binario non esiste.
+        */}
+        <SezioneIva impostazioni={imp} prospetto={calcolo.prospetto} anno={anno} />
 
         {campi.map((c) => (
           <SchedaParametro

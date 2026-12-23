@@ -89,6 +89,18 @@ export type Riallineamento = {
   daRicontrollare: VoceDaRicontrollare[];
 };
 
+/**
+ * Che cosa valeva una soglia IVA assente.
+ *
+ * Valeva il gemello delle imposte: è la semantica che `doppio-binario.ts`
+ * applica, ed è quello che quegli anni erano davvero. Scrivere zero
+ * nell'elenco di cosa è cambiato direbbe che la soglia era zero, cioè che
+ * l'IVA era dovuta sempre.
+ */
+function limiteGemello(imp: Impostazioni, campo: "limiteForfettarioIva" | "sogliaUscitaIva"): number {
+  return campo === "limiteForfettarioIva" ? imp.limiteForfettario : imp.sogliaUscita;
+}
+
 function stessiScaglioni(a: ScaglioneIrpef[], b: ScaglioneIrpef[]): boolean {
   if (a.length !== b.length) return false;
   return a.every((s, i) => s.limite === b[i].limite && s.aliquota === b[i].aliquota);
@@ -123,8 +135,30 @@ export function riallineaValoriDiLegge(
     prossime[campo] = diLegge;
   };
 
+  /** Le due soglie IVA: opzionali, e l'assenza è il caso da correggere. */
+  const ivaCopiata = (
+    campo: "limiteForfettarioIva" | "sogliaUscitaIva",
+    etichetta: string,
+    diLegge: number,
+  ) => {
+    const attuale = imp[campo];
+    if (attuale === diLegge) return;
+    riallineati.push({ campo, etichetta, da: attuale ?? limiteGemello(imp, campo), a: diLegge });
+    prossime[campo] = diLegge;
+  };
+
   numerico("limiteForfettario", etichettaDi("limiteForfettario"), par.limiteForfettario);
   numerico("sogliaUscita", etichettaDi("sogliaUscita"), par.sogliaUscitaImmediata);
+  /*
+    Anche le due soglie IVA, e queste più delle altre: da loro `applicaIva`
+    ricava se il doppio binario esiste. Una riga 2027 che non le ha — nata
+    prima che il campo esistesse — risponderebbe «le soglie coincidono, niente
+    doppio binario» e terrebbe fuori l'IVA da ogni fattura, anche di chi è
+    tenuto ad applicarla. È il difetto dei valori copiati nella sua forma
+    peggiore: non un numero sbagliato, un obbligo non visto.
+  */
+  ivaCopiata("limiteForfettarioIva", "Limite di ricavi ai fini IVA", par.limiteForfettarioIva);
+  ivaCopiata("sogliaUscitaIva", "Soglia di uscita ai fini IVA", par.sogliaUscitaIvaImmediata);
   numerico(
     "aliquotaGestioneSeparata",
     etichettaDi("aliquotaGestioneSeparata"),

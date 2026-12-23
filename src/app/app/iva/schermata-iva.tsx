@@ -1,5 +1,6 @@
 "use client";
 
+import { forfettarioConIva } from "@/lib/fisco/doppio-binario";
 import * as React from "react";
 import Link from "next/link";
 import { Coins } from "lucide-react";
@@ -115,6 +116,32 @@ export function SchermataIva() {
       descrizione={`Liquidazione ${anno} · segue la data del documento, non l'incasso`}
     >
       <div className="mx-auto max-w-4xl space-y-4">
+        {/*
+          Il forfettario che applica l'IVA vede questa schermata come chiunque
+          altro, con una differenza che non si deduce da nessun numero mostrato:
+          l'IVA sugli acquisti, qui, è scelta non detraibile. È una lettura
+          prudenziale di una norma che su questo punto tace, e il posto per
+          dirlo è questo — la riga «IVA a credito» qui sotto, a zero, altrimenti
+          sembra un archivio incompleto invece di una scelta.
+        */}
+        {forfettarioConIva(imp) && (
+          <Card className="border border-attenzione/25 bg-attenzione-tenue">
+            <CardCorpo className="py-4">
+              <p className="text-etichetta font-medium text-[#B8791A]">
+                Forfettario con IVA: sugli acquisti l&apos;IVA non è detratta
+              </p>
+              <p className="mt-1 text-etichetta text-[#B8791A]">
+                Applichi l&apos;IVA in fattura restando forfettario per le imposte. Se
+                l&apos;imposta sugli acquisti si possa portare in detrazione è il punto che la
+                norma non chiarisce: Flowlance sceglie di <strong>non</strong> detrarla, che è
+                la lettura che fa versare di più e non fa trovare una sanzione. Quando
+                l&apos;Agenzia si pronuncia il comportamento si cambia in un punto solo.
+                Confermalo con il commercialista prima della prima liquidazione.
+              </p>
+            </CardCorpo>
+          </Card>
+        )}
+
         <section aria-label="Sintesi" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi
             etichetta="IVA a debito"

@@ -14,6 +14,13 @@ import {
 } from "./addizionali";
 import { detrazioneLavoroAutonomo } from "./detrazioni";
 import {
+  applicaIva,
+  limiteIva,
+  sogliaIva,
+  statoSogliaIva,
+  type StatoSogliaIva,
+} from "./doppio-binario";
+import {
   MESI_MINIMI_PER_PROIETTARE,
   baseContributivaCpb,
   redditoAnnuale,
@@ -270,6 +277,18 @@ export type Prospetto = {
   /** Soglie del regime forfettario */
   soglia: {
     stato: StatoSoglia;
+    /**
+     * La soglia IVA, che è una corsa a sé.
+     *
+     * `nonApplicabile` per l'ordinario e per ogni anno in cui le soglie IVA
+     * coincidono con quelle delle imposte: allora la domanda non esiste, e
+     * nessuna schermata deve inventarsela. Vedi `doppio-binario.ts`.
+     */
+    statoIva: StatoSogliaIva;
+    /** La frase che accompagna `statoIva`. Vuota quando non applicabile. */
+    messaggioIva: string;
+    /** Se le fatture di quest'anno portano l'IVA. */
+    ivaApplicata: boolean;
     baseCassa: number;
     baseCompetenza: number;
     /** Emesso e non ancora incassato: se rientra entro dicembre sposta la soglia. */
@@ -892,6 +911,26 @@ function messaggioSoglia(
 }
 
 /**
+ * Il messaggio della soglia **IVA**, che corre accanto a quello del regime.
+ *
+ * Due frasi e non una, perché sono due conseguenze diverse: una riguarda che
+ * imposta pagherai, l'altra se dal mese prossimo le tue fatture cambiano
+ * aspetto. Chi supera entrambe le soglie deve leggerle tutte e due.
+ */
+function messaggioSogliaIva(stato: StatoSogliaIva, imp: Impostazioni): string {
+  switch (stato) {
+    case "uscitaImmediata":
+      return `Soglia IVA di ${interoIt.format(sogliaIva(imp))} € superata: l'IVA è dovuta dall'operazione che la supera, anche restando forfettario per le imposte.`;
+    case "limiteSuperato":
+      return `Limite IVA di ${interoIt.format(limiteIva(imp))} € superato: resti forfettario, ma dal 1° gennaio successivo le fatture portano l'IVA.`;
+    case "sottoIlLimite":
+      return `Sotto il limite IVA di ${interoIt.format(limiteIva(imp))} €: le fatture restano senza IVA.`;
+    default:
+      return "";
+  }
+}
+
+/**
  * Il prospetto completo dell'anno.
  * Nessun accesso al database, nessun `new Date()` nascosto: stessi ingressi,
  * stesso risultato, sempre.
@@ -1062,6 +1101,15 @@ export function calcolaProspetto(ingresso: IngressoMotore): Prospetto {
     else if (ricaviRilevanti > imp.limiteForfettario * par.sogliaAvviso) statoSoglia = "avviso";
     else statoSoglia = "neiLimiti";
   }
+  /*
+    La corsa dell'IVA, separata da quella del regime.
+
+    `statoSogliaIva` risponde «non applicabile» a chiunque finché le soglie IVA
+    coincidono con quelle delle imposte, che è il caso di ogni anno fino al
+    2026 e di ogni anno in cui la manovra resta spenta: nessuno vede una frase
+    su un doppio binario che non esiste.
+  */
+  const statoIva = statoSogliaIva(ricaviRilevanti, imp);
 
   // — B · Reddito imponibile ————————————————————————————
   const coefficiente = derivato("coefficienteRedditivita", imp, par).valore;
@@ -1547,6 +1595,9 @@ export function calcolaProspetto(ingresso: IngressoMotore): Prospetto {
       inSospeso,
       utilizzoLimite: forfettario ? rapporto(ricaviRilevanti, imp.limiteForfettario) : 0,
       messaggio: messaggioSoglia(statoSoglia, imp, par),
+      statoIva,
+      messaggioIva: messaggioSogliaIva(statoIva, imp),
+      ivaApplicata: applicaIva(imp),
     },
 
     redditoLordo,

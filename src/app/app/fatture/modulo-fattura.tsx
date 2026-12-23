@@ -1,5 +1,7 @@
 "use client";
 
+import { applicaIva } from "@/lib/fisco/doppio-binario";
+import type { Impostazioni } from "@/lib/fisco/tipi";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -28,7 +30,7 @@ export function ModuloFattura({
   clienti,
   fatture,
   anno,
-  ordinario,
+  impostazioni,
   aliquotaIvaPredefinita,
 }: {
   aperto: boolean;
@@ -36,7 +38,7 @@ export function ModuloFattura({
   clienti: Cliente[];
   fatture: Fattura[];
   anno: number;
-  ordinario: boolean;
+  impostazioni: Impostazioni | null;
   aliquotaIvaPredefinita: number;
 }) {
   const oggi = new Date().toISOString().slice(0, 10);
@@ -62,7 +64,14 @@ export function ModuloFattura({
   }, [aperto, anno, clienti, fatture, oggi]);
 
   const valore = analizzaNumero(imponibile) ?? 0;
-  const aliquota = ordinario ? aliquotaIvaPredefinita : 0;
+  /*
+    L'IVA dell'anteprima segue la **data di emissione** scritta qui sopra, non
+    il regime: un forfettario che applica l'IVA da marzo, se data una fattura a
+    febbraio, la emette ancora senza. Prima bastava `regime === "ordinario"`, e
+    dal 2027 quella domanda non basta più. Vedi `doppio-binario.ts`.
+  */
+  const conIva = impostazioni ? applicaIva(impostazioni, dataEmissione) : false;
+  const aliquota = conIva ? aliquotaIvaPredefinita : 0;
   const iva = Math.round(valore * aliquota * 100) / 100;
   const bollo = aliquota === 0 && valore > 77.47 ? 2 : 0;
   const totale = valore + iva + bollo;
@@ -180,7 +189,7 @@ export function ModuloFattura({
                 <dt className="text-micro text-inchiostro-tenue">Imponibile</dt>
                 <dd className="cifre text-corpo">{euro(valore)}</dd>
               </div>
-              {ordinario && (
+              {conIva && (
                 <div>
                   <dt className="text-micro text-inchiostro-tenue">IVA</dt>
                   <dd className="cifre text-corpo">{euro(iva)}</dd>

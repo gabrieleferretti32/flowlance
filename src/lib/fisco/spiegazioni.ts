@@ -1100,9 +1100,19 @@ export function descriviScaglioni(imponibile: number, imp: Impostazioni): string
 /** Il messaggio sulla soglia, con il numero che serve per decidere. */
 export function dettaglioSoglia(p: Prospetto, imp: Impostazioni): string | null {
   if (imp.regime !== "forfettario") return null;
+  /*
+    La frase dell'IVA si aggiunge in coda, e solo quando dice qualcosa: chi sta
+    sotto il limite IVA legge già che le fatture restano senza IVA dal
+    messaggio del regime, e ripeterlo due volte in due frasi di fila è il modo
+    di far saltare la seconda proprio quando comincia a essere diversa.
+  */
+  const coda =
+    p.soglia.statoIva === "limiteSuperato" || p.soglia.statoIva === "uscitaImmediata"
+      ? ` ${p.soglia.messaggioIva}`
+      : "";
   const residuo = imp.limiteForfettario - p.soglia.baseCassa;
-  if (residuo <= 0) return p.soglia.messaggio;
-  return `${p.soglia.messaggio} Hai usato ${percentuale(p.soglia.utilizzoLimite, 0)} del limite di ${interoIt.format(imp.limiteForfettario)} €: puoi ancora incassare ${euro(residuo)}.`;
+  if (residuo <= 0) return `${p.soglia.messaggio}${coda}`;
+  return `${p.soglia.messaggio} Hai usato ${percentuale(p.soglia.utilizzoLimite, 0)} del limite di ${interoIt.format(imp.limiteForfettario)} €: puoi ancora incassare ${euro(residuo)}.${coda}`;
 }
 
 /**

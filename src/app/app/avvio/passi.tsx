@@ -1,5 +1,6 @@
 "use client";
 
+import { applicaIva } from "@/lib/fisco/doppio-binario";
 import * as React from "react";
 import Link from "next/link";
 import { ArrowRight, Calculator, Check, Search, Upload } from "lucide-react";
@@ -957,7 +958,12 @@ export function riepilogoImpostazioni(
     {
       passo: "iva",
       voce: "Liquidazione IVA",
-      valore: imp.regime === "ordinario" ? (imp.periodicitaIva === "mensile" ? "Mensile" : "Trimestrale") : "—",
+      /*
+        Chi liquida l'IVA non è più «chi è in ordinario»: dal 2027 un
+        forfettario sopra la soglia IVA ha le stesse liquidazioni, e il
+        riepilogo che gli mettesse un trattino gli nasconderebbe una scadenza.
+      */
+      valore: applicaIva(imp) ? (imp.periodicitaIva === "mensile" ? "Mensile" : "Trimestrale") : "—",
     },
     {
       passo: "ritenutaRivalsa",

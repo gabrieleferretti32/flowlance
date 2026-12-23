@@ -397,6 +397,33 @@ export type Impostazioni = {
   nuovaAttivita: boolean;
   limiteForfettario: number;
   sogliaUscita: number;
+  /**
+   * Le stesse due soglie **ai fini dell'IVA**, copiate come le altre due.
+   *
+   * Opzionali perché gli archivi scritti prima del doppio binario non le hanno,
+   * e la loro assenza vale esattamente quello che valeva allora: le soglie IVA
+   * sono quelle delle imposte, quindi lo stato «forfettario con IVA» non
+   * esiste. Vedi `doppio-binario.ts`, che non ha un interruttore proprio
+   * proprio perché la risposta sta qui.
+   */
+  limiteForfettarioIva?: number;
+  sogliaUscitaIva?: number;
+  /**
+   * La data da cui il forfettario applica l'IVA, in ISO. `null` di norma.
+   *
+   * Non è un interruttore: è una data, perché l'IVA può cominciare a metà anno
+   * — dall'operazione che supera la soglia di uscita — e una fattura di
+   * febbraio non deve portarla solo perché a novembre il fatturato è cresciuto.
+   * Chi non applica l'IVA ha `null`, e `null` è anche quello che vale per ogni
+   * archivio scritto prima che questo campo esistesse.
+   *
+   * L'app la **propone** quando il fatturato supera la soglia, con la data
+   * dell'operazione che l'ha superata, e non la scrive da sola: cambiare
+   * questo campo cambia l'IVA di ogni fattura emessa dopo quella data, e
+   * ritoccare documenti già mandati a un cliente non è una cosa che un'app
+   * decide al posto di chi li ha firmati.
+   */
+  ivaDal?: string | null;
 
   aliquotaIva: number;
   periodicitaIva: PeriodicitaIva;

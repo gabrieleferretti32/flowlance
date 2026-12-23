@@ -10,6 +10,7 @@
  * comunque, perché il documento esiste e il fisco lo conta. Chi non aggancia
  * niente resta con i conti giusti e un avviso.
  */
+import { applicaIva } from "./doppio-binario";
 import { data, euro } from "@/lib/format";
 import { round2 } from "./aritmetica";
 import { addebitaIntegrativo, cassaDi, integrativoSu } from "./cassa";
@@ -60,8 +61,9 @@ export type NotaCalcolata = NotaCredito & {
  * nulla.
  */
 export function calcolaNota(n: NotaCredito, imp: Impostazioni): NotaCalcolata {
-  const forfettario = imp.regime === "forfettario";
-  const aliquota = forfettario ? 0 : (n.aliquotaIva ?? imp.aliquotaIva);
+  // Come in fattura: l'IVA della nota è quella della data del documento, che
+  // per un forfettario che applica l'IVA da metà anno non è scontato.
+  const aliquota = applicaIva(imp, n.dataDocumento) ? (n.aliquotaIva ?? imp.aliquotaIva) : 0;
   // Difensivo e voluto: l'archivio tiene le note in positivo, ma un import o un
   // backup scritto a mano potrebbero portarne una col meno. Meglio normalizzare
   // qui che sommare uno storno che aumenta il fatturato.

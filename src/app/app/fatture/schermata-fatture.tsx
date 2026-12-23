@@ -569,7 +569,7 @@ export function SchermataFatture() {
         clienti={clienti}
         fatture={dati?.fatture ?? []}
         anno={periodo.anno}
-        ordinario={ordinario}
+        impostazioni={calcolo?.impostazioni ?? null}
         aliquotaIvaPredefinita={calcolo?.impostazioni.aliquotaIva ?? 0.22}
       />
     </Guscio>

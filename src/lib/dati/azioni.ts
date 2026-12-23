@@ -546,7 +546,20 @@ export async function impostazioniDellAnno(anno: number): Promise<Impostazioni> 
  */
 export async function chiudiAnno(
   chiusura: ChiusuraAnno,
-  opzioni: { applicaRegime?: { anno: number; regime: Regime } } = {},
+  opzioni: {
+    applicaRegime?: { anno: number; regime: Regime };
+    /**
+     * La data da cui le fatture portano l'IVA, e l'anno su cui scriverla.
+     *
+     * Separata dal regime perché i due possono riguardare **anni diversi**: chi
+     * incassa fra la soglia IVA e quella di uscita deve l'IVA da un'operazione
+     * dell'anno che si chiude ed è ordinario dal 1° gennaio, cioè una
+     * decisione per riga d'archivio. Tenerle insieme avrebbe scritto la data
+     * sull'anno sbagliato, dove per di più non si sarebbe vista — l'ordinario
+     * l'IVA la applica comunque.
+     */
+    applicaIvaDal?: { anno: number; ivaDal: string };
+  } = {},
 ): Promise<void> {
   await archivio().chiusure.salva(chiusura);
 
@@ -556,19 +569,33 @@ export async function chiudiAnno(
   // possa produrre — un numero plausibile e sbagliato.
   await dimenticaImport();
 
-  const regime = opzioni.applicaRegime;
-  let impostazioniPrecedenti: Impostazioni | undefined;
-  if (regime) {
-    impostazioniPrecedenti = await archivio().impostazioni.leggi(regime.anno);
-    const impostazioni = await impostazioniDellAnno(regime.anno);
-    await archivio().impostazioni.salva({ ...impostazioni, regime: regime.regime });
+  /*
+    Le righe che questa chiusura modifica, con il loro stato di prima.
+
+    Era una variabile sola, perché l'unica riga toccata era quella del regime.
+    Adesso possono essere due righe di due anni diversi — il regime dall'anno
+    nuovo, l'IVA da un'operazione di quello che si chiude — e l'annulla deve
+    riportarle indietro tutte e due, o lascerebbe metà decisione in archivio.
+  */
+  const prima = new Map<number, Impostazioni | undefined>();
+  const tocca = async (anno: number, cambio: Partial<Impostazioni>) => {
+    if (!prima.has(anno)) prima.set(anno, await archivio().impostazioni.leggi(anno));
+    const impostazioni = await impostazioniDellAnno(anno);
+    await archivio().impostazioni.salva({ ...impostazioni, ...cambio });
+  };
+
+  if (opzioni.applicaRegime) {
+    await tocca(opzioni.applicaRegime.anno, { regime: opzioni.applicaRegime.regime });
+  }
+  if (opzioni.applicaIvaDal) {
+    await tocca(opzioni.applicaIvaDal.anno, { ivaDal: opzioni.applicaIvaDal.ivaDal });
   }
 
   toast.conferma(`Anno ${chiusura.anno} chiuso`, async () => {
     await archivio().chiusure.elimina(chiusura.anno);
-    if (regime) {
-      if (impostazioniPrecedenti) await archivio().impostazioni.salva(impostazioniPrecedenti);
-      else await archivio().impostazioni.elimina(regime.anno);
+    for (const [anno, riga] of prima) {
+      if (riga) await archivio().impostazioni.salva(riga);
+      else await archivio().impostazioni.elimina(anno);
     }
   });
 }

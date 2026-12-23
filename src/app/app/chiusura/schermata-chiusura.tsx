@@ -72,6 +72,14 @@ export function SchermataChiusura() {
             regime: calcolo.regime.regimeProposto,
           }
         : undefined,
+      /*
+        La data da cui l'IVA si applica si scrive **sull'anno della data**, che
+        non è sempre quello del regime: chi supera la soglia IVA a ottobre deve
+        l'IVA da ottobre e passa in ordinario a gennaio, e sono due righe.
+      */
+      applicaIvaDal: calcolo.regime.ivaDal
+        ? { anno: Number(calcolo.regime.ivaDal.slice(0, 4)), ivaDal: calcolo.regime.ivaDal }
+        : undefined,
     });
     setNote("");
   }

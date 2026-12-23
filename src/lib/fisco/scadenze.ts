@@ -1,13 +1,16 @@
 /**
  * Lo scadenzario fiscale dell'anno, con gli importi collegati ai numeri reali.
  *
- * Le voci si filtrano da sole in base al regime e alla gestione previdenziale:
- * chi è in forfettario non deve vedere la LIPE, chi è in Gestione Separata non
- * deve vedere le rate dei contributi fissi degli artigiani.
+ * Le voci si filtrano da sole in base all'IVA e alla gestione previdenziale:
+ * chi la fattura senza IVA non deve vedere la LIPE, chi è in Gestione Separata
+ * non deve vedere le rate dei contributi fissi degli artigiani. Il filtro è
+ * sull'IVA e non sul regime perché dal 2027 un forfettario può applicarla:
+ * `forfettario` resta nel contesto, ma risponde a un'altra domanda.
  *
  * Le date che cadono di sabato, domenica o in un festivo slittano al primo
  * giorno lavorativo successivo.
  */
+import { applicaIva } from "./doppio-binario";
 import { slittaAGiornoLavorativo } from "./calendario";
 import type { LiquidazioneIva } from "./iva";
 import type { Prospetto } from "./motore";
@@ -42,6 +45,14 @@ type Voce = Omit<Adempimento, "data" | "dataDiCalendario" | "nota"> & {
 type Contesto = {
   imp: Impostazioni;
   forfettario: boolean;
+  /**
+   * Se le fatture dell'anno portano l'IVA.
+   *
+   * Separato da `forfettario` perché dal 2027 le due cose si separano: tutte le
+   * voci IVA — liquidazioni, LIPE, dichiarazione annuale, acconto di dicembre —
+   * seguono questa, e il bollo segue il suo contrario. Vedi `doppio-binario.ts`.
+   */
+  conIva: boolean;
   mensile: boolean;
   artigiani: boolean;
 };
@@ -90,6 +101,7 @@ export function scadenzeAnno(
   const ctx: Contesto = {
     imp,
     forfettario: imp.regime === "forfettario",
+    conIva: applicaIva(imp),
     mensile: imp.periodicitaIva === "mensile",
     artigiani: eGestioneCommerciale(imp.gestione),
   };
@@ -120,31 +132,32 @@ export function scadenzeAnno(
     {
       id: "iva-dicembre-precedente", mese: 2, giorno: 16, categoria: "iva",
       titolo: "IVA di dicembre e saldo del 4° trimestre dell'anno precedente",
-      importo: null, quando: (c) => !c.forfettario,
+      importo: null, quando: (c) => c.conIva,
     },
     {
       id: "bollo-4t-precedente", mese: 3, giorno: 16, categoria: "bollo",
       titolo: "Imposta di bollo sulle fatture del 4° trimestre precedente",
-      importo: null, quando: (c) => c.forfettario,
+      // Il bollo sostituisce l'IVA: lo deve chi la fattura la emette senza.
+      importo: null, quando: (c) => !c.conIva,
     },
     {
       id: "lipe-4t-precedente", mese: 3, giorno: 31, categoria: "dichiarazione",
       titolo: "LIPE — liquidazioni periodiche del 4° trimestre precedente",
-      importo: null, quando: (c) => !c.forfettario,
+      importo: null, quando: (c) => c.conIva,
     },
     {
       id: "dichiarazione-iva", mese: 4, giorno: 30, categoria: "dichiarazione",
-      titolo: "Dichiarazione IVA annuale", importo: null, quando: (c) => !c.forfettario,
+      titolo: "Dichiarazione IVA annuale", importo: null, quando: (c) => c.conIva,
     },
     {
       id: "iva-1t", mese: 5, giorno: 16, categoria: "iva",
       titolo: "IVA del 1° trimestre", importo: trimestre(0),
-      quando: (c) => !c.forfettario && !c.mensile,
+      quando: (c) => c.conIva && !c.mensile,
     },
     {
       id: "lipe-1t", mese: 5, giorno: 31, categoria: "dichiarazione",
       titolo: "LIPE — liquidazioni del 1° trimestre", importo: null,
-      quando: (c) => !c.forfettario,
+      quando: (c) => c.conIva,
     },
     {
       id: "saldo-e-primo-acconto", mese: 6, giorno: 30, categoria: "imposte",
@@ -165,12 +178,12 @@ export function scadenzeAnno(
     {
       id: "iva-2t", mese: 8, giorno: 20, categoria: "iva",
       titolo: "IVA del 2° trimestre", importo: trimestre(1),
-      quando: (c) => !c.forfettario && !c.mensile,
+      quando: (c) => c.conIva && !c.mensile,
     },
     {
       id: "lipe-2t", mese: 9, giorno: 30, categoria: "dichiarazione",
       titolo: "LIPE — liquidazioni del 2° trimestre", importo: null,
-      quando: (c) => !c.forfettario,
+      quando: (c) => c.conIva,
     },
     {
       id: "redditi-pf", mese: 10, giorno: 31, categoria: "dichiarazione",
@@ -180,7 +193,7 @@ export function scadenzeAnno(
     {
       id: "iva-3t", mese: 11, giorno: 16, categoria: "iva",
       titolo: "IVA del 3° trimestre", importo: trimestre(2),
-      quando: (c) => !c.forfettario && !c.mensile,
+      quando: (c) => c.conIva && !c.mensile,
     },
     {
       id: "secondo-acconto", mese: 11, giorno: 30, categoria: "imposte",
@@ -209,11 +222,11 @@ export function scadenzeAnno(
     {
       id: "lipe-3t", mese: 11, giorno: 30, categoria: "dichiarazione",
       titolo: "LIPE — liquidazioni del 3° trimestre", importo: null,
-      quando: (c) => !c.forfettario,
+      quando: (c) => c.conIva,
     },
     {
       id: "acconto-iva", mese: 12, giorno: 27, categoria: "iva",
-      titolo: "Acconto IVA annuale", importo: null, quando: (c) => !c.forfettario,
+      titolo: "Acconto IVA annuale", importo: null, quando: (c) => c.conIva,
     },
   ];
 
@@ -234,7 +247,7 @@ export function scadenzeAnno(
   }
 
   // Liquidazioni mensili: una per ciascun mese, il 16 del mese successivo.
-  if (!ctx.forfettario && ctx.mensile) {
+  if (ctx.conIva && ctx.mensile) {
     for (let m = 0; m < 12; m++) {
       voci.push({
         id: `iva-mensile-${m + 1}`,

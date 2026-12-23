@@ -767,6 +767,17 @@ function costruisciConvalidaImpostazioni(
     nuovaAttivita: booleano(riga.nuovaAttivita),
     limiteForfettario: preso("limiteForfettario", par.limiteForfettario),
     sogliaUscita: preso("sogliaUscita", par.sogliaUscitaImmediata),
+    /*
+      Le due soglie ai fini IVA e la data da cui l'IVA si applica.
+
+      Un file scritto prima del doppio binario non le ha, e il ripiego è quello
+      dell'anno del file: il riallineamento alla lettura farà il resto, perché
+      un backup è un documento di ieri e non va riscritto. `ivaDal` assente vale
+      `null` — nessuna IVA in fattura — che è quello che quegli anni erano.
+    */
+    limiteForfettarioIva: preso("limiteForfettarioIva", par.limiteForfettarioIva),
+    sogliaUscitaIva: preso("sogliaUscitaIva", par.sogliaUscitaIvaImmediata),
+    ivaDal: dataOpzionale(riga.ivaDal) ?? null,
     aliquotaIva: preso("aliquotaIva", par.aliquotaIvaOrdinaria, fraZeroEUno),
     periodicitaIva: riga.periodicitaIva === "mensile" ? "mensile" : "trimestrale",
     maggiorazioneTrimestrale: preso("maggiorazioneTrimestrale", par.maggiorazioneTrimestrale, fraZeroEUno),

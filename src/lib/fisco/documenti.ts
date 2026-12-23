@@ -3,6 +3,7 @@
  * Se trovi un valore calcolato dentro il database, è un bug.
  */
 import { round2 } from "./aritmetica";
+import { applicaIva, ivaAcquistiDetraibile } from "./doppio-binario";
 import { addebitaIntegrativo, cassaDi, eCassa, integrativoSu } from "./cassa";
 import type {
   Costo,
@@ -62,7 +63,16 @@ export function calcolaFattura(
   stornato = 0,
 ): FatturaCalcolata {
   const forfettario = imp.regime === "forfettario";
-  const aliquotaIvaApplicata = forfettario ? 0 : (fattura.aliquotaIva ?? imp.aliquotaIva);
+  /*
+    Due domande, non una.
+
+    `forfettario` risponde «che imposta paghi» ed è ancora quella giusta per la
+    ritenuta. L'IVA no: dal 2027 un forfettario può doverla applicare, e la
+    risposta dipende anche dalla **data di emissione** — chi comincia a marzo
+    non la mette sulle fatture di febbraio. Vedi `doppio-binario.ts`.
+  */
+  const conIva = applicaIva(imp, fattura.dataEmissione);
+  const aliquotaIvaApplicata = conIva ? (fattura.aliquotaIva ?? imp.aliquotaIva) : 0;
 
   /*
     La rivalsa INPS e il contributo integrativo si escludono a vicenda.
@@ -224,7 +234,15 @@ export function calcolaCosto(costo: Costo, imp: Impostazioni): CostoCalcolato {
 
   // L'Excel forzava il 100% di detraibilità in ordinario: sbagliato per auto,
   // telefonia e ristoranti. Qui la percentuale è del singolo documento.
-  const percentualeDetraibile = forfettario ? 0 : (costo.percentualeDetraibilitaIva ?? 1);
+  /*
+    La deducibilità del costo segue il regime — il forfait è forfait, e le spese
+    non si deducono — ma la detraibilità dell'IVA segue l'IVA, che dal 2027 è
+    una domanda separata. Per il forfettario che applica l'IVA la risposta
+    prudenziale è ancora zero: vedi `IVA_ACQUISTI_DETRAIBILE_NEL_FORFETTARIO`.
+  */
+  const percentualeDetraibile = ivaAcquistiDetraibile(imp)
+    ? (costo.percentualeDetraibilitaIva ?? 1)
+    : 0;
   const ivaDetraibile = round2(iva * percentualeDetraibile);
 
   return {

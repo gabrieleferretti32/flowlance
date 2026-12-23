@@ -19,9 +19,14 @@ import { annoDi } from "./documenti";
 import { dateCosto, dateFattura, ripartisci } from "./competenza";
 import { dateNota } from "./note";
 import { aliquoteIrpefNonDichiarate, elencoInTesto } from "./parametri-utente";
-import { riassuntoProvvisorieta } from "./parametri";
+import { parametriDi, riassuntoProvvisorieta } from "./parametri";
+import {
+  IVA_ACQUISTI_DETRAIBILE_NEL_FORFETTARIO,
+  sogliaIva,
+  statoSogliaIva,
+} from "./doppio-binario";
 import { cambiamentiDiRegime } from "./regime";
-import { euro } from "../format";
+import { data, euro } from "../format";
 import type { LiquidazioneIva } from "./iva";
 import type { Prospetto } from "./motore";
 import type { CostoCalcolato, FatturaCalcolata, Impostazioni, ParametriAnno, Regime } from "./tipi";
@@ -229,7 +234,9 @@ export type MotivoRegime =
   | "nessunCambio"
   | "limiteSuperato"
   | "uscitaImmediata"
-  | "rientroDaValutare";
+  | "rientroDaValutare"
+  /** Resti forfettario, ma dall'anno prossimo le fatture portano l'IVA. */
+  | "ivaDalProssimoAnno";
 
 export type PropostaRegime = {
   regimeAttuale: Regime;
@@ -241,6 +248,19 @@ export type PropostaRegime = {
   decorrenza: string;
   /** La fattura che ha fatto superare la soglia di uscita immediata, se c'è. */
   fatturaCheSupera: FatturaCalcolata | null;
+  /**
+   * La data da cui le fatture devono portare l'IVA, se il fatturato la fa
+   * scattare. `null` quando per l'IVA non cambia niente — ed è il caso di
+   * tutti, finché il doppio binario non esiste.
+   *
+   * Con `fatturaCheSuperaIva` valorizzata l'IVA parte **da quell'operazione**,
+   * in corso d'anno; senza, parte dal 1° gennaio successivo. L'app la propone e
+   * non la scrive: cambiarla cambia l'IVA di ogni fattura emessa dopo, e le
+   * fatture già mandate a un cliente non le ritocca un'app.
+   */
+  ivaDal: string | null;
+  /** La fattura con cui i ricavi hanno passato la soglia IVA in corso d'anno. */
+  fatturaCheSuperaIva: FatturaCalcolata | null;
   titolo: string;
   spiegazione: string;
   conseguenze: string[];
@@ -269,9 +289,65 @@ export function proponiRegime(
   p: Prospetto,
   imp: Impostazioni,
   par: ParametriAnno,
+  /**
+   * I parametri dell'anno che arriva, su cui si decide il regime di quell'anno.
+   *
+   * Argomento e non lettura interna, per la stessa ragione per cui tutto il
+   * motore prende gli ingressi dall'alto: una funzione che legge da sé un
+   * registro globale non si può provare su uno stato diverso da quello in
+   * vigore, e qui lo stato che va provato sono **due** — con la manovra e
+   * senza. Il valore predefinito è quello vero, così nessun chiamante cambia.
+   */
+  parProssimo: ParametriAnno = parametriDi(p.anno + 1),
 ): PropostaRegime {
   const anno = p.anno;
   const primoGennaio = `${anno + 1}-01-01`;
+  /*
+    I limiti con cui si decide il regime dell'anno prossimo sono quelli
+    **dell'anno prossimo**.
+
+    Qui si leggevano quelli dell'anno che si chiude, e per dodici anni è stata
+    la stessa cosa: il limite non si era mai mosso. Dal 2027 si muove, e
+    95.000 € incassati nel 2026 davano «Dal 1° gennaio 2027 sei in regime
+    ordinario» — vero con la legge vigente, falso se la manovra porta il limite
+    a 100.000, cioè esattamente la domanda a cui la frase doveva rispondere.
+  */
+  const prossimo = parProssimo;
+  const limiteProssimo = prossimo.limiteForfettario;
+  const limiteIvaProssimo = prossimo.limiteForfettarioIva;
+  /*
+    Il doppio binario dell'anno prossimo si legge dai suoi limiti, con la stessa
+    definizione di `doppioBinarioPrevisto`: se coincidono, lo stato di mezzo non
+    esiste e «forfettario con IVA» non va nemmeno nominato.
+  */
+  const doppioBinarioProssimo = limiteIvaProssimo < limiteProssimo;
+  /*
+    Il finale aperto: i parametri dell'anno prossimo possono non essere ancora
+    definitivi — nel momento in cui questo si scrive il 2027 non lo è — e allora
+    la frase va letta sapendo che il numero su cui poggia può cambiare prima di
+    gennaio. È il caso di chi sta fra 85.000 e 100.000 adesso.
+  */
+  const avvertenzaProvvisoria = prossimo.provvisorio
+    ? ` I limiti del ${anno + 1} non sono ancora definitivi: ${riassuntoProvvisorieta(prossimo)} Ricontrolla a gennaio prima di decidere.`
+    : "";
+
+  /*
+    L'IVA dovuta in corso d'anno: una corsa sua, con un traguardo suo.
+
+    Si misura sulle soglie **di quest'anno**, come l'uscita immediata dal
+    regime: una soglia superata è superata sotto le regole del suo anno, e la
+    soglia nuova non vale a ritroso.
+  */
+  const ivaSubitoDovuta = statoSogliaIva(p.ricaviRilevanti, imp) === "uscitaImmediata";
+  const fatturaIva = ivaSubitoDovuta ? fatturaCheSupera(p, sogliaIva(imp)) : null;
+  const ivaDaSubito = ivaSubitoDovuta ? (fatturaIva?.dataIncasso ?? `${anno}-01-01`) : null;
+  const conseguenzeIva = (dal: string) => [
+    `Dal ${data(dal)} le fatture portano l'IVA: imponibile, aliquota e imposta in ogni documento.`,
+    "Niente imposta di bollo sulle fatture con IVA: la sostituisce l'IVA stessa.",
+    "Compaiono le liquidazioni periodiche, la LIPE, la dichiarazione IVA annuale e l'acconto di dicembre.",
+    `L'IVA sugli acquisti resta ${IVA_ACQUISTI_DETRAIBILE_NEL_FORFETTARIO ? "detraibile" : "non detraibile, in via prudenziale: il punto non è chiarito"}.`,
+    "Coefficiente, imposta sostitutiva, contributi e assenza di ritenuta non cambiano: il forfettario resta quello per le imposte.",
+  ];
 
   if (imp.regime === "ordinario") {
     // Il rientro nel forfettario è possibile ma dipende da requisiti che l'app
@@ -291,6 +367,9 @@ export function proponiRegime(
       daProporre: false,
       decorrenza: primoGennaio,
       fatturaCheSupera: null,
+      // L'ordinario l'IVA la applica già: non c'è nessuna data da proporre.
+      ivaDal: null,
+      fatturaCheSuperaIva: null,
       titolo: sottoLimite
         ? "Resti in ordinario, ma il forfettario tornerebbe accessibile"
         : "Nessun cambio di regime",
@@ -311,6 +390,15 @@ export function proponiRegime(
       // L'uscita immediata non aspetta gennaio: colpisce l'anno in corso.
       decorrenza: fattura?.dataIncasso ?? `${anno}-01-01`,
       fatturaCheSupera: fattura,
+      /*
+        Due date diverse, e non è un dettaglio: con la manovra l'IVA scatta a
+        100.000 € e il regime decade a 115.000, quindi chi supera il secondo ha
+        dovuto l'IVA da un'operazione **precedente** a quella che l'ha portato
+        in ordinario. Senza doppio binario le due coincidono, ed è il caso di
+        oggi.
+      */
+      ivaDal: ivaDaSubito ?? fattura?.dataIncasso ?? `${anno}-01-01`,
+      fatturaCheSuperaIva: fatturaIva ?? fattura,
       titolo: `Uscita immediata dal forfettario: sei già in ordinario per il ${anno}`,
       spiegazione: `Hai superato ${euro(imp.sogliaUscita)} di ricavi: il forfettario decade nello stesso anno, non dal successivo.${
         fattura
@@ -324,7 +412,7 @@ export function proponiRegime(
     };
   }
 
-  if (p.soglia.stato === "limiteSuperato") {
+  if (p.ricaviRilevanti > limiteProssimo) {
     return {
       regimeAttuale: "forfettario",
       regimeProposto: "ordinario",
@@ -332,9 +420,40 @@ export function proponiRegime(
       daProporre: true,
       decorrenza: primoGennaio,
       fatturaCheSupera: null,
+      ivaDal: ivaDaSubito,
+      fatturaCheSuperaIva: fatturaIva,
       titolo: `Dal 1° gennaio ${anno + 1} sei in regime ordinario`,
-      spiegazione: `Con ${euro(p.ricaviRilevanti)} di ricavi incassati hai superato il limite di ${euro(imp.limiteForfettario)}. Il ${anno} resta forfettario fino in fondo; è l'anno successivo che cambia, e cambia per legge.`,
-      conseguenze: conseguenzeOrdinario(imp, par),
+      spiegazione: `Con ${euro(p.ricaviRilevanti)} di ricavi incassati hai superato il limite di ${euro(limiteProssimo)} che vale per il ${anno + 1}. Il ${anno} resta forfettario fino in fondo; è l'anno successivo che cambia, e cambia per legge.${avvertenzaProvvisoria}`,
+      conseguenze: [
+        ...(ivaDaSubito
+          ? [`L'IVA è dovuta già nel ${anno}, dalle operazioni dal ${data(ivaDaSubito)} in poi.`]
+          : []),
+        ...conseguenzeOrdinario(imp, par),
+      ],
+    };
+  }
+
+  /*
+    Lo stato nuovo: resti forfettario, ma le fatture portano l'IVA.
+
+    Vale quando i ricavi hanno passato il limite IVA dell'anno prossimo senza
+    passare quello delle imposte. Con il doppio binario spento questo ramo non
+    si raggiunge mai, perché i due limiti coincidono e il ramo di sopra ha già
+    risposto.
+  */
+  if (doppioBinarioProssimo && p.ricaviRilevanti > limiteIvaProssimo) {
+    return {
+      regimeAttuale: "forfettario",
+      regimeProposto: "forfettario",
+      motivo: "ivaDalProssimoAnno",
+      daProporre: true,
+      decorrenza: primoGennaio,
+      fatturaCheSupera: null,
+      ivaDal: ivaDaSubito ?? primoGennaio,
+      fatturaCheSuperaIva: fatturaIva,
+      titolo: `Dal 1° gennaio ${anno + 1} resti forfettario, ma con l'IVA in fattura`,
+      spiegazione: `Con ${euro(p.ricaviRilevanti)} di ricavi hai superato ${euro(limiteIvaProssimo)}, che è il limite oltre il quale il forfettario applica l'IVA, ma sei sotto ${euro(limiteProssimo)}: il regime resta, l'IVA si aggiunge. Il ${anno} non cambia.${avvertenzaProvvisoria}`,
+      conseguenze: conseguenzeIva(ivaDaSubito ?? primoGennaio),
     };
   }
 
@@ -345,9 +464,11 @@ export function proponiRegime(
     daProporre: false,
     decorrenza: primoGennaio,
     fatturaCheSupera: null,
+    ivaDal: ivaDaSubito,
+    fatturaCheSuperaIva: fatturaIva,
     titolo: "Resti in regime forfettario",
-    spiegazione: `Con ${euro(p.ricaviRilevanti)} di ricavi sei sotto il limite di ${euro(imp.limiteForfettario)}: il ${anno + 1} parte con lo stesso regime.`,
-    conseguenze: [],
+    spiegazione: `Con ${euro(p.ricaviRilevanti)} di ricavi sei sotto il limite di ${euro(limiteProssimo)}: il ${anno + 1} parte con lo stesso regime.${avvertenzaProvvisoria}`,
+    conseguenze: ivaDaSubito ? conseguenzeIva(ivaDaSubito) : [],
   };
 }
 
