@@ -267,9 +267,31 @@ dell'anno.
 Aliquote, minimali e massimali vengono copiati dai parametri dell'anno nel
 momento in cui la riga di impostazioni viene creata, e da lì in poi restano
 quelli. Un anno nuovo riparte dai parametri aggiornati — porta avanti solo le
-scelte dell'utente — ma una riga già in archivio non si aggiorna da sola
-quando si corregge un parametro. Chi ha un archivio creato prima di una
-correzione va servito da una migrazione, che non c'è.
+scelte dell'utente — ma una riga già in archivio non si aggiornava da sola
+quando si correggeva un parametro.
+
+**Dal 2027 si riallineano alla lettura** (`src/lib/fisco/valori-di-legge.ts`).
+Ogni volta che l'app legge le impostazioni di un anno **dal 2027 in poi e non
+chiuso**, i valori che l'utente non può dichiarare — limiti del forfettario,
+scaglioni IRPEF, aliquota della Gestione Separata, massimale, minimale, e i
+contributi fissi solo se non dichiarati — vengono presi dai parametri
+dell'anno, non dalla copia in archivio. Vale per l'archivio locale e per i
+backup importati, perché il riallineamento sta nella lettura e non in una
+migrazione: una migrazione gira una volta sola, e il backup che arriva domani
+non l'ha vista passare.
+
+Tre confini, e sono il punto della cosa:
+
+- **Il 2025, il 2026 e ogni anno chiuso non si toccano.** Sono anni già
+  dichiarati: cambiargli un parametro sotto i piedi vorrebbe dire cambiare un
+  numero che l'utente ha già dato al commercialista.
+- **Le addizionali restano come dichiarate.** Sono numeri di regione e comune,
+  che l'app non conosce: per il 2027 la schermata Parametri dice che arrivano
+  dall'anno prima e che vanno ricontrollate.
+- **I contributi fissi ridotti dichiarati restano dichiarati.** Chi ha chiesto
+  la riduzione del 35 % ha in archivio l'importo del 2026: l'app lo tiene e
+  avvisa di aggiornarlo dal Cassetto previdenziale quando esce la circolare,
+  perché il 35 % di una stima non è un numero che si mette in un F24.
 
 ## Domande aperte di prodotto
 
@@ -1396,3 +1418,29 @@ che quel calcolo non sa, e vanno dette.
 | **Per i mesi futuri non conosce le imposte sulle entrate non ancora incassate.** La quota nasce da `fabbisognoDaAccantonare`, che guarda quello che è già successo: le fatture che incasserai a novembre non hanno ancora prodotto il loro carico, quindi non sono in quel residuo. Il limite di spesa dei mesi futuri è perciò **ottimista** — dice che resta più di quanto resterà. Si corregge da sé man mano che si incassa, ma un mese guardato in anticipo promette più del vero | no, ed è una scelta: correggerlo vorrebbe dire stimare il carico su ricavi previsti, cioè ricalcolare le imposte dentro il modulo |
 | **L'IVA è una seconda componente, e usa un metodo diverso.** Le imposte distribuiscono un **residuo** — `fabbisognoDaAccantonare`, già al netto dei versamenti — mentre l'IVA prende ogni scadenza e le sottrae quello che risulta versato, perché `calcolaIva` liquida i periodi e non sa niente di quello che è uscito. Il netto se lo fa `quotaIva`, leggendo i versamenti di tipo «iva» dall'archivio: un trimestre scaduto e non versato compare con la sua data, uno versato in anticipo non si chiede due volte. Resta una zona d'ombra, la stessa del motore: un versamento registrato **prima che esistesse il campo `annoImposta`** vale per l'anno della sua data, quindi un quarto trimestre dell'anno prima pagato a febbraio abbassa la quota di quest'anno | sì, `accantonamento.test.ts`: componenti separate, totale uguale alla somma, IVA zero in forfettario, il trimestre scoperto con la sua data, e il versamento in anticipo che copre il debito più vecchio per primo. L'attribuzione dei versamenti senza `annoImposta` **no**, ed è questa riga |
 | **Senza i numeri dell'anno prima si ripiega sul residuo diviso i mesi che restano.** Gli acconti li calcola `scadenzeAnno` sui dati dell'anno precedente: al primo anno d'uso non ci sono, le due scadenze più grosse escono senza importo e il calendario non basta. Il ripiego è meno preciso — non sa *quando* scade — ma è sempre meglio del dodicesimo, e la card lo dichiara | sì, `accantonamento.test.ts`: il test fallisce se gli acconti escono senza importo, e un altro verifica che il ripiego scatti e si dica |
+
+## Le regole del 2027, e cosa dentro è ancora un'ipotesi
+
+Aggiornato il 23 dicembre 2026, con la Legge di Bilancio 2027 **non ancora
+pubblicata in Gazzetta Ufficiale**. Tutto quello che segue è scritto perché il
+2027 nell'app è, in parte, una previsione: e una previsione presentata come un
+dato è il difetto che questo file esiste per evitare.
+
+**L'interruttore `MANOVRA_2027_IN_VIGORE` è spento, e questo è il punto.** In
+`src/lib/fisco/parametri/2027.ts` una sola costante decide se i numeri del 2027
+sono quelli della legge vigente o quelli della manovra. È spento perché il testo
+non è pubblicato: la Camera ha approvato il 22 dicembre, il Senato vota fra il
+28 e il 30, e fino alla Gazzetta Ufficiale quello che si legge sui giornali non
+è una norma. Con l'interruttore spento l'app applica **la legge che vale oggi**:
+33 % fino a 50.000 €, limite del forfettario 85.000, uscita immediata 100.000.
+`docs/AGGIORNAMENTO-2027.md` dice cosa fare il giorno in cui esce.
+
+| Scelta prudente | Perché, e cosa succederebbe altrimenti | Coperta da un test? |
+| --- | --- | --- |
+| **I valori INPS 2027 sono stime: il 2026 rivalutato del 3,2 %.** Minimale 19.388, prima fascia 58.023, massimale 126.208, fissi artigiani 4.660,56, commercianti 4.753,62 | Le circolari INPS escono di solito nella prima metà di febbraio. Lasciare i valori del 2026 sarebbe peggio di una stima dichiarata: un massimale fermo al 2026 fa accantonare **meno** del dovuto a chi sta sopra. La stima arrotonda per eccesso, e ogni schermata che la mostra dice che è una stima | sì, `parametri/2027.test.ts`: i cinque valori al centesimo, e la Separata oltre il massimale a 32.902,43 € contro i 31.882,31 € del 2026 |
+| **`provvisorio` resta `true` anche se la manovra viene pubblicata.** Solo le circolari INPS lo spengono | Sono due incertezze diverse e si chiudono in due momenti diversi. Finché i valori previdenziali sono stimati, l'export del prospetto resta bloccato e il simulatore pubblico resta sul 2026: un prospetto esportato con un massimale inventato è un documento che sembra definitivo | sì, `parametri/2027.test.ts`: `provvisorio` è `true` nei due stati dell'interruttore |
+| **L'IVA sugli acquisti di un forfettario che applica l'IVA non è detraibile.** `IVA_ACQUISTI_DETRAIBILE_NEL_FORFETTARIO = false` in `src/lib/fisco/doppio-binario.ts` | La norma della manovra separa l'IVA dalle imposte, ma non dice se chi resta forfettario per le imposte possa detrarre l'IVA sugli acquisti. Le due letture sono entrambe difendibili; questa fa versare **di più**, cioè non promette un credito che potrebbe non esserci. È una costante sola, da cambiare in un punto quando l'Agenzia chiarisce, e la schermata IVA lo dice a chi si trova in quella posizione | sì, `doppio-binario.test.ts`: un costo con IVA di un forfettario con IVA dà percentuale detraibile zero |
+| **La dicitura in fattura di chi applica l'IVA non c'è.** Per chi non la applica l'app propone un testo; per chi la applica dice che il testo è da chiarire | Non esiste una formula ufficiale per una fattura con IVA emessa da un forfettario: inventarla vorrebbe dire mettere in un documento fiscale una frase che nessuno ha scritto. La card lo dichiara e rimanda al commercialista | sì, `riferimenti.test.ts`: la dicitura verbatim per il 2027 e il 2026, e il caso «con IVA» che non propone niente |
+| **Per il biennio 2027-2028 del concordato non c'è una data di adesione.** C'è il biennio fra quelli selezionabili, e il campo della data resta vuoto | Il termine per aderire lo fissa un provvedimento che non esiste ancora, e quella data decide se si applica il tetto dell'aliquota agevolata: una data plausibile in archivio diventa un'aliquota sbagliata | sì, `cpb-2027.test.ts`: il biennio c'è, `dataAdesione` è `null`, e il biennio non è fra quelli esenti dal tetto |
+| **Le addizionali del 2027 non si spostano da sole a 55.000 €.** Restano come dichiarate, con l'avviso di ricontrollarle | Regioni e comuni rifanno i loro scaglioni per conto loro, e con la manovra avrebbero tempo fino al 15 febbraio 2027. Adeguarli d'ufficio vorrebbe dire scrivere al posto di un ente che non ha ancora deliberato | sì, `valori-di-legge.test.ts`: il riallineamento non tocca mai le addizionali, e ne emette l'avviso |
+| **Il metodo previsionale dell'acconto resta fuori.** L'acconto 2027 si calcola sul 2026, con gli scaglioni del 2026 | È il metodo storico, ed è quello che l'app ha sempre usato. Chi vuole pagare meno perché prevede un 2027 più magro lo decide con il commercialista: l'app non può sapere se la previsione regge, e un acconto previsionale sbagliato si paga con una sanzione | sì, `regole-2027.test.ts`: l'acconto viene dall'imposta del 2026, con lo scaglione a 50.000 € |
