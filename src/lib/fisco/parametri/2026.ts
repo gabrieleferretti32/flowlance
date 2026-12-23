@@ -21,6 +21,14 @@ export const PARAMETRI_2026: ParametriAnno = {
 
   limiteForfettario: 85_000,
   sogliaUscitaImmediata: 100_000,
+  // Nel 2026 le soglie IVA sono le stesse delle imposte: chi esce dal
+  // forfettario esce da tutto, e il doppio binario non esiste.
+  limiteForfettarioIva: 85_000,
+  sogliaUscitaIvaImmediata: 100_000,
+  // Art. 1 comma 57 lett. d-ter) L. 190/2014: 30.000 € nel testo originario,
+  // portati a 35.000 dalla Legge di Bilancio 2025 e confermati per il 2026.
+  // L'app non lo applica — vedi APPROSSIMAZIONI.md — ma lo cita.
+  limiteRedditoDipendente: 35_000,
   sogliaAvviso: 0.85,
   aliquotaSostitutiva: 0.15,
   aliquotaSostitutivaNuovaAttivita: 0.05,

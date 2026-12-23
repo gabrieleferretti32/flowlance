@@ -237,7 +237,7 @@ describe("stampa bloccata sui parametri provvisori", () => {
     const esito = stampaConsentita(PARAMETRI_2027);
     expect(esito.consentita).toBe(false);
     if (esito.consentita) return;
-    expect(esito.motivo).toContain("provvisori");
+    expect(esito.motivo).toContain("non sono ancora definitivi");
     expect(esito.motivo).toContain("2027");
   });
 });

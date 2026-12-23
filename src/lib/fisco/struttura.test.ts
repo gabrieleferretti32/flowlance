@@ -229,8 +229,9 @@ const LETTURE_AMMESSE: { campo: string; file: string; motivo: string }[] = [
   },
   {
     campo: "anno",
-    file: "src/components/fisco/avviso-parametri.tsx",
-    motivo: "Stesso caso: l'avviso nomina l'anno dei parametri ereditati.",
+    file: "src/lib/fisco/parametri/index.ts",
+    motivo:
+      "È il posto in cui le frasi sullo stato dei valori si costruiscono, e l'anno che nominano è quello della raccolta di parametri: `percheProvvisorio` dice da quale anno i valori sono ereditati quando un anno non porta il suo `statoDeiValori`. L'avviso a schermo non legge più niente da sé — chiede qui — ed è il motivo per cui la voce si è spostata da `avviso-parametri.tsx` a questo file.",
   },
   {
     campo: "anno",

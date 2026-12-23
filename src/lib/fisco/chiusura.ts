@@ -19,6 +19,7 @@ import { annoDi } from "./documenti";
 import { dateCosto, dateFattura, ripartisci } from "./competenza";
 import { dateNota } from "./note";
 import { aliquoteIrpefNonDichiarate, elencoInTesto } from "./parametri-utente";
+import { riassuntoProvvisorieta } from "./parametri";
 import { cambiamentiDiRegime } from "./regime";
 import { euro } from "../format";
 import type { LiquidazioneIva } from "./iva";
@@ -394,9 +395,9 @@ export function controlliChiusura(ing: {
     controlli.push({
       id: "parametri-provvisori",
       gravita: "blocco",
-      titolo: `I parametri del ${par.anno} sono provvisori`,
+      titolo: `I parametri del ${par.anno} non sono definitivi`,
       dettaglio:
-        "Aliquote e soglie sono ereditate dall'anno precedente in attesa della Legge di Bilancio. Chiudere adesso significherebbe congelare una decisione presa su numeri stimati.",
+        `${riassuntoProvvisorieta(par)} Chiudere adesso significherebbe congelare una decisione presa su numeri stimati.`,
     });
   }
 
@@ -569,7 +570,7 @@ export function esportazioneProspettoConsentita(
   if (par.provvisorio) {
     return {
       consentita: false,
-      motivo: `I parametri del ${par.anno} sono provvisori: aliquote e soglie sono ancora quelle dell'anno precedente. L'export resta bloccato finché non escono i valori definitivi.`,
+      motivo: `I parametri del ${par.anno} non sono ancora definitivi. ${riassuntoProvvisorieta(par)} L'export resta bloccato finché non escono i valori definitivi.`,
     };
   }
   // Stessa ragione, altra origine: qui le aliquote non mancano all'Italia,

@@ -538,10 +538,33 @@ describe("il registro per anno", () => {
     expect(ANNO_DEFINITIVO_PIU_RECENTE).toBe(2026);
   });
 
-  it("il 2027 eredita il 2026 finché resta provvisorio, e lo dice nelle fonti", () => {
+  /*
+    Il 2027 non eredita più il 2026 in blocco, e questo test è cambiato con lui.
+
+    Quello che il file dice ora è di tre nature: una parte definitiva (i testi
+    unici sono in applicazione dal 1° gennaio, le regole non cambiano), una che
+    aspetta la Legge di Bilancio (scaglioni e limiti, qui nella versione della
+    legge vigente perché l'interruttore è spento), una che è una stima INPS.
+    Il test le separa, perché l'avviso a schermo le separa.
+  */
+  it("il 2027 tiene insieme valori definitivi, valori in attesa e stime", () => {
+    // Definitivo: coefficienti e imposta sostitutiva non cambiano nel 2027.
+    expect(PARAMETRI_2027.gruppiAteco).toEqual(PARAMETRI_2026.gruppiAteco);
+    expect(PARAMETRI_2027.aliquotaSostitutiva).toBe(PARAMETRI_2026.aliquotaSostitutiva);
+    // In attesa della manovra: a interruttore spento vale la legge vigente,
+    // che per gli scaglioni e per i limiti è quella del 2026.
     expect(forma(PARAMETRI_2027.scaglioniIrpef)).toEqual(forma(PARAMETRI_2026.scaglioniIrpef));
-    expect(PARAMETRI_2027.minimaleAnnuo).toBe(PARAMETRI_2026.minimaleAnnuo);
-    expect(PARAMETRI_2027.fonti.join(" ")).toMatch(/ereditati|Legge di Bilancio 2027/);
+    expect(PARAMETRI_2027.limiteForfettario).toBe(85_000);
+    // Stima INPS: **diverso** dal 2026, ed è il punto. Tenere il valore vecchio
+    // sarebbe accantonare meno del necessario senza dirlo.
+    expect(PARAMETRI_2027.minimaleAnnuo).toBeGreaterThan(PARAMETRI_2026.minimaleAnnuo);
+    expect(PARAMETRI_2027.massimaleGestioneSeparata).toBeGreaterThan(
+      PARAMETRI_2026.massimaleGestioneSeparata,
+    );
+    // Ogni fonte dichiara la sua natura: una stima che non si dichiara è un valore.
+    for (const f of PARAMETRI_2027.fonti) {
+      expect(f, f).toMatch(/^(Definitivo|In vigore|In attesa della manovra|Stima) —/);
+    }
   });
 
   it("ogni anno cita le sue fonti: un parametro senza provenienza non si difende", () => {
