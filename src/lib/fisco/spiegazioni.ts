@@ -10,6 +10,7 @@
  * Vive qui, fuori dalla schermata, perché serve anche all'esportazione da
  * mandare al commercialista.
  */
+import { riferimento } from "./riferimenti";
 import { aliquota, euro, interoIt, percentuale } from "@/lib/format";
 import { rapporto, round2 } from "./aritmetica";
 import {
@@ -389,7 +390,13 @@ export function prospettoDettagliato(
       etichetta: "Detrazione per redditi di lavoro autonomo",
       valore: p.detrazioneAutonomo,
       formato: "euro",
-      formula: `${art13.descrizione} Art. 13 comma 5 TUIR: spetta d'ufficio, senza doverla chiedere.`,
+      /*
+        L'articolo si chiede alla tabella dei riferimenti, con l'anno d'imposta
+        del prospetto: fino al 2026 è l'art. 13 del TUIR, dal 2027 l'art. 13 del
+        D.Lgs. 117/2026. Stessa regola, numero nuovo — e questo testo finisce
+        anche nel prospetto stampato. Vedi `riferimenti.ts`.
+      */
+      formula: `${art13.descrizione} Spetta d'ufficio, senza doverla chiedere (${riferimento("detrazioneLavoroAutonomo", p.anno)}).`,
       nota: `Si calcola sul reddito complessivo — ${euro(p.redditoLordo)}, il reddito lordo prima della deduzione dei contributi — non sull'imponibile. Se hai altri redditi oltre a quelli dell'attività il tuo reddito complessivo è più alto, e la detrazione più bassa di così.`,
     });
     if (p.detrazioni > 0) {

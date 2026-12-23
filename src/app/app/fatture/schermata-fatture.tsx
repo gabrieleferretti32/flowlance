@@ -34,6 +34,7 @@ import {
   TabellaTesta,
 } from "@/components/ui/tabella";
 import { Guscio } from "@/components/guscio/guscio";
+import { DicituraFattura } from "@/components/fisco/dicitura-fattura";
 import { BarraStrumenti } from "@/components/tabella/barra-strumenti";
 import { CellaModificabile } from "@/components/tabella/cella-modificabile";
 import { IntestazioneOrdinabile } from "@/components/tabella/intestazione-ordinabile";
@@ -202,6 +203,8 @@ export function SchermataFatture() {
         </span>
       }
     >
+      {calcolo && <DicituraFattura impostazioni={calcolo.impostazioni} />}
+
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Chip tono="neutro" className="cifre">
           {righe.length} {righe.length === 1 ? "fattura" : "fatture"}
