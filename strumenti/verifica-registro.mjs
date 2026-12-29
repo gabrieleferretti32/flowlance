@@ -305,7 +305,7 @@ for (const origine of ORIGINI) {
   - chi **registra l'accettazione** non arriva a Brevo, né al codice
     dell'iscrizione e della pulizia, che gli indirizzi li maneggiano per
     mestiere. È il verso che si rompe per comodità, e si è già rotto una volta:
-    `api/accettazione.ts` importava `originiAmmesse` da `promemoria-server.ts`
+    `api/accettazione/index.ts` importava `originiAmmesse` da `promemoria-server.ts`
     — due righe su `Origin`, nessun comportamento sbagliato — e si portava
     dietro per intero il meccanismo d'invio. Da lì nasce `origini.ts`.
 
@@ -327,7 +327,7 @@ const ACCETTAZIONI = {
     { frammento: "src/lib/sito/dichiarazioni", perche: "è il testo delle due dichiarazioni" },
   ],
   /* Chi registra l'accettazione, e non deve vedere né Brevo né gli indirizzi. */
-  acquisto: { file: "api/accettazione.ts", cosa: "la funzione che registra l'accettazione" },
+  acquisto: { file: "api/accettazione/index.ts", cosa: "la funzione che registra l'accettazione" },
   vietatiAllAcquisto: [
     { frammento: "src/lib/sito/brevo", perche: "è il codice che parla con Brevo" },
     { frammento: "src/lib/sito/promemoria", perche: "è l'iscrizione, che ha dentro l'indirizzo" },

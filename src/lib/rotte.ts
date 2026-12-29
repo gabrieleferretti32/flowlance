@@ -139,7 +139,7 @@ export const API = {
    * La registrazione dell'accettazione dei Termini, prima del pagamento.
    *
    * La chiama la pagina d'acquisto quando si preme «Paga»: se risponde male,
-   * il collegamento a Stripe non si apre. Vedi `api/accettazione.ts`.
+   * il collegamento a Stripe non si apre. Vedi `api/accettazione/index.ts`.
    */
   accettazione: "/api/accettazione",
 } as const;

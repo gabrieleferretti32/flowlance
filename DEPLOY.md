@@ -341,7 +341,7 @@ contestazione è definita.
 #### Il quarto archivio: le accettazioni dei Termini
 
 Sta nello stesso magazzino, sotto un quarto prefisso, e **non è un archivio
-privacy**: non ci sono dentro persone. Lo scrive `api/accettazione.ts` quando
+privacy**: non ci sono dentro persone. Lo scrive `api/accettazione/index.ts` quando
 qualcuno clicca il pulsante di pagamento con le due caselle spuntate, e il
 pagamento non si apre se la scrittura non riesce.
 
@@ -496,7 +496,7 @@ accendere: il giorno dopo, le prime prove cominciano a scadere.
 
 ---
 
-## La funzione delle accettazioni (`api/accettazione.ts`) — **accesa**
+## La funzione delle accettazioni (`api/accettazione/index.ts`) — **accesa**
 
 A differenza dei promemoria, questa parte **deve funzionare dal primo giorno**:
 è la condizione a cui il legale ha legato la pubblicazione. Chi clicca il

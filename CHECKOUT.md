@@ -229,7 +229,7 @@ ha messo questa differenza fra le tre condizioni per pubblicare, e ha ragione:
 una prova che nasce dopo il fatto e per mano di una delle due parti è la parte
 più debole di un fascicolo altrimenti solido.
 
-Quindi `api/accettazione.ts`, che registra **prima** del pagamento e in un
+Quindi `api/accettazione/index.ts`, che registra **prima** del pagamento e in un
 archivio che non si riscrive. Il sito resta `output: "export"`: la funzione
 sta fuori da Next, alla radice, come le altre due, e le pagine continuano a
 essere file statici.
