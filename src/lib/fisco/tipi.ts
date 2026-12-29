@@ -148,9 +148,31 @@ export type ContributiFissiEAliquote = {
   aliquotaOltreFascia: number;
 };
 
+/**
+ * Che cosa, dei valori di un anno, aspetta ancora qualcosa.
+ *
+ * Tre elenchi di frasi brevi, non tre booleani: quello che serve a chi guarda
+ * non è «ci sono stime», è *quali* numeri sono stime.
+ */
+export type StatoDeiValori = {
+  /** Già in vigore, con o senza Legge di Bilancio. */
+  definitivo: string[];
+  /** Cambia se la Legge di Bilancio viene pubblicata. */
+  manovra: string[];
+  /** Stimato in attesa delle circolari INPS di febbraio. */
+  stimaInps: string[];
+};
+
 export type ParametriAnno = {
   anno: number;
-  /** Da citare nell'interfaccia accanto ai parametri. */
+  /**
+   * Da citare nell'interfaccia accanto ai parametri.
+   *
+   * Dal 2027 ogni voce comincia con il proprio **stato** — «Definitivo»,
+   * «In attesa della manovra», «Stima» — perché in uno stesso anno convivono
+   * fonti di tre nature diverse, e un elenco che le mescola fa passare una
+   * stima per una norma pubblicata.
+   */
   fonti: string[];
   /**
    * I valori sono ereditati da un anno precedente, in attesa della Legge di
@@ -159,9 +181,62 @@ export type ParametriAnno = {
    * dell'anno prima non deve poter uscire dall'app.
    */
   provvisorio: boolean;
+  /**
+   * Perché i valori non sono definitivi, voce per voce.
+   *
+   * «I numeri sono quelli dell'anno prima» è stato vero per un po' e ha smesso
+   * di esserlo: nel 2027 una parte è definitiva (i testi unici sono già in
+   * vigore), una aspetta la Legge di Bilancio e una è una stima di rivalutazione
+   * in attesa delle circolari INPS. Un avviso solo che dica «provvisori» le
+   * appiattisce, e chi legge non sa quale dei numeri che ha davanti aspetta che
+   * cosa.
+   *
+   * Assente dove è tutto definitivo: non c'è niente da separare.
+   */
+  statoDeiValori?: StatoDeiValori;
 
   limiteForfettario: number;
   sogliaUscitaImmediata: number;
+  /**
+   * Le stesse due soglie, **ai fini dell'IVA**.
+   *
+   * Fino al 2026 erano la stessa cosa e non c'era niente da separare: chi
+   * usciva dal forfettario usciva da tutto. Dal 2027, se la Legge di Bilancio
+   * passa, il limite di ricavi per le imposte sale a 100.000 € mentre quello
+   * per l'IVA resta a 85.000, e nasce uno stato che prima non esisteva —
+   * forfettario per le imposte, con l'IVA in fattura. Due coppie di soglie,
+   * quindi, non una.
+   *
+   * Dove la manovra non c'è coincidono con le due qui sopra, ed è il modo in
+   * cui questi campi dicono «doppio binario non previsto»: `applicaIva` lo
+   * ricava da loro invece di leggere un interruttore, perché un interruttore in
+   * più sarebbe una seconda fonte per la stessa domanda.
+   */
+  limiteForfettarioIva: number;
+  sogliaUscitaIvaImmediata: number;
+  /**
+   * Il reddito da lavoro dipendente oltre il quale il forfettario non spetta
+   * (art. 1 comma 57 lett. d-ter L. 190/2014, art. 233 D.Lgs. 117/2026 dal 2027).
+   *
+   * L'app **non lo applica**: i redditi che non passano dalla partita IVA non
+   * li vede, ed è dichiarato in APPROSSIMAZIONI.md. Sta qui per essere
+   * mostrato e citato con il valore giusto dell'anno, che non è lo stesso in
+   * tutti gli anni: 35.000 € nel 2025 e nel 2026, 30.000 € nel 2027 per la
+   * legge vigente, di nuovo 35.000 se la manovra passa — e solo per il 2027.
+   */
+  limiteRedditoDipendente: number;
+  /**
+   * Entro quando regioni e comuni devono adeguare le addizionali, in ISO.
+   *
+   * Esiste solo negli anni in cui gli scaglioni IRPEF si spostano: chi delibera
+   * un'aliquota a scaglioni l'ha costruita sui limiti vecchi, e una legge che
+   * li cambia gli dà un termine per rifarla. Serve a dire a chi ha dichiarato
+   * la sua aliquota che quella delibera può cambiare — **non** a spostarla da
+   * soli, che sarebbe inventare un atto amministrativo.
+   *
+   * Assente dove nessun termine è stato fissato.
+   */
+  termineAdeguamentoAddizionali?: string;
   /** Frazione del limite oltre la quale scatta l'avviso preventivo. */
   sogliaAvviso: number;
   aliquotaSostitutiva: number;
@@ -322,6 +397,33 @@ export type Impostazioni = {
   nuovaAttivita: boolean;
   limiteForfettario: number;
   sogliaUscita: number;
+  /**
+   * Le stesse due soglie **ai fini dell'IVA**, copiate come le altre due.
+   *
+   * Opzionali perché gli archivi scritti prima del doppio binario non le hanno,
+   * e la loro assenza vale esattamente quello che valeva allora: le soglie IVA
+   * sono quelle delle imposte, quindi lo stato «forfettario con IVA» non
+   * esiste. Vedi `doppio-binario.ts`, che non ha un interruttore proprio
+   * proprio perché la risposta sta qui.
+   */
+  limiteForfettarioIva?: number;
+  sogliaUscitaIva?: number;
+  /**
+   * La data da cui il forfettario applica l'IVA, in ISO. `null` di norma.
+   *
+   * Non è un interruttore: è una data, perché l'IVA può cominciare a metà anno
+   * — dall'operazione che supera la soglia di uscita — e una fattura di
+   * febbraio non deve portarla solo perché a novembre il fatturato è cresciuto.
+   * Chi non applica l'IVA ha `null`, e `null` è anche quello che vale per ogni
+   * archivio scritto prima che questo campo esistesse.
+   *
+   * L'app la **propone** quando il fatturato supera la soglia, con la data
+   * dell'operazione che l'ha superata, e non la scrive da sola: cambiare
+   * questo campo cambia l'IVA di ogni fattura emessa dopo quella data, e
+   * ritoccare documenti già mandati a un cliente non è una cosa che un'app
+   * decide al posto di chi li ha firmati.
+   */
+  ivaDal?: string | null;
 
   aliquotaIva: number;
   periodicitaIva: PeriodicitaIva;
@@ -628,7 +730,7 @@ export type CostoCalcolato = Costo & {
  * nessun altro. Un elenco chiuso invece di due numeri liberi perché un anno
  * scritto a mano è un anno che prima o poi non coincide con nessuna proposta.
  */
-export type BiennioCpb = "2024-2025" | "2025-2026" | "2026-2027";
+export type BiennioCpb = "2024-2025" | "2025-2026" | "2026-2027" | "2027-2028";
 
 /**
  * Primo ingresso o rinnovo senza interruzione.

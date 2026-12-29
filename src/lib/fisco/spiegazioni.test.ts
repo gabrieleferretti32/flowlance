@@ -1,3 +1,4 @@
+import { riferimento } from "./riferimenti";
 import { describe, expect, it } from "vitest";
 import {
   COSTI_FIXTURE,
@@ -354,7 +355,10 @@ describe("prospetto dettagliato", () => {
   it("in ordinario la detrazione dell'art. 13 è una riga, anche quando è zero", () => {
     const { sezioni } = sezioniDi(impostazioniOrdinario());
     const r = riga(sezioni, "detrazione-autonomo")!;
-    expect(r.formula).toContain("Art. 13");
+    // L'articolo è quello dell'anno d'imposta del prospetto, non una stringa
+    // fissa: il 2026 cita il TUIR, il 2027 citerà il D.Lgs. 117/2026.
+    expect(r.formula).toContain(riferimento("detrazioneLavoroAutonomo", 2026));
+    expect(r.formula).toContain("TUIR");
     expect(r.nota).toContain("reddito complessivo");
     // In forfettario non esiste: non c'è IRPEF da cui detrarre.
     expect(riga(sezioniDi(impostazioniForfettario()).sezioni, "detrazione-autonomo")).toBeUndefined();

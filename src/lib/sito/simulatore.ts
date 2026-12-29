@@ -35,6 +35,7 @@
  * scritta in un commento: `strumenti/verifica-import-simulatore.mjs` segue il
  * grafo degli import a partire dalla pagina e fallisce se ci arriva.
  */
+import { applicaIva } from "@/lib/fisco/doppio-binario";
 import { calcolaProspetto, type Prospetto } from "@/lib/fisco/motore";
 import { calcolaIva, type LiquidazioneIva } from "@/lib/fisco/iva";
 import { scadenzeAnno, type Adempimento } from "@/lib/fisco/scadenze";
@@ -167,7 +168,7 @@ export function impostazioniSimulate(ing: IngressoSimulatore): Impostazioni {
 }
 
 function fattureSimulate(ing: IngressoSimulatore, imp: Impostazioni): Fattura[] {
-  const aliquota = imp.regime === "forfettario" ? 0 : imp.aliquotaIva;
+  const aliquota = applicaIva(imp) ? imp.aliquotaIva : 0;
   return dodicesimi(ing.ricavi).map((imponibile, i) => ({
     id: `sim-f-${i + 1}`,
     dataEmissione: giorno(ANNO, i + 1),

@@ -59,6 +59,15 @@ export const REGOLE_CPB = {
     "2024-2025": { primo: 2024, ultimo: 2025 },
     "2025-2026": { primo: 2025, ultimo: 2026 },
     "2026-2027": { primo: 2026, ultimo: 2027 },
+    /*
+      Il biennio che si apre nel 2027. C'è l'estremo, non c'è la data di
+      adesione: il termine per aderire lo fissa un provvedimento che al momento
+      in cui questo si scrive non esiste, e scriverne uno plausibile vorrebbe
+      dire mettere in archivio una data che nessuno ha stabilito. Chi aderisce
+      la scrive lui, e `tettoEsente` non lo riguarda comunque — quella deroga
+      vale solo per i primi due bienni.
+    */
+    "2027-2028": { primo: 2027, ultimo: 2028 },
   },
 
   /**
@@ -277,6 +286,15 @@ export function impostaSostitutivaCpb(
  * Solo al **primo ingresso** e solo nel **primo anno del biennio**: chi
  * rinnova senza interruzione non la paga, perché l'acconto dell'anno prima era
  * già commisurato a un reddito concordato.
+ */
+/*
+ * Chi rinnova non paga la maggiorazione: ora è anche scritto in una norma.
+ *
+ * Era già così — l'acconto dell'anno prima era già commisurato a un reddito
+ * concordato, quindi non c'è niente da ragguagliare — e il D.Lgs. 148/2026,
+ * art. 28 lo mette nero su bianco per chi prosegue senza interruzione. Il
+ * codice non cambia: cambia il fatto che adesso la regola ha una fonte da
+ * citare, e questo commento è il posto in cui citarla.
  */
 export function maggiorazioneAccontoCpb(p: {
   tipoAdesione: TipoAdesioneCpb;

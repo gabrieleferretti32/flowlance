@@ -10,6 +10,7 @@
  * Vive qui, fuori dalla schermata, perché serve anche all'esportazione da
  * mandare al commercialista.
  */
+import { riferimento } from "./riferimenti";
 import { aliquota, euro, interoIt, percentuale } from "@/lib/format";
 import { rapporto, round2 } from "./aritmetica";
 import {
@@ -389,7 +390,13 @@ export function prospettoDettagliato(
       etichetta: "Detrazione per redditi di lavoro autonomo",
       valore: p.detrazioneAutonomo,
       formato: "euro",
-      formula: `${art13.descrizione} Art. 13 comma 5 TUIR: spetta d'ufficio, senza doverla chiedere.`,
+      /*
+        L'articolo si chiede alla tabella dei riferimenti, con l'anno d'imposta
+        del prospetto: fino al 2026 è l'art. 13 del TUIR, dal 2027 l'art. 13 del
+        D.Lgs. 117/2026. Stessa regola, numero nuovo — e questo testo finisce
+        anche nel prospetto stampato. Vedi `riferimenti.ts`.
+      */
+      formula: `${art13.descrizione} Spetta d'ufficio, senza doverla chiedere (${riferimento("detrazioneLavoroAutonomo", p.anno)}).`,
       nota: `Si calcola sul reddito complessivo — ${euro(p.redditoLordo)}, il reddito lordo prima della deduzione dei contributi — non sull'imponibile. Se hai altri redditi oltre a quelli dell'attività il tuo reddito complessivo è più alto, e la detrazione più bassa di così.`,
     });
     if (p.detrazioni > 0) {
@@ -1100,9 +1107,19 @@ export function descriviScaglioni(imponibile: number, imp: Impostazioni): string
 /** Il messaggio sulla soglia, con il numero che serve per decidere. */
 export function dettaglioSoglia(p: Prospetto, imp: Impostazioni): string | null {
   if (imp.regime !== "forfettario") return null;
+  /*
+    La frase dell'IVA si aggiunge in coda, e solo quando dice qualcosa: chi sta
+    sotto il limite IVA legge già che le fatture restano senza IVA dal
+    messaggio del regime, e ripeterlo due volte in due frasi di fila è il modo
+    di far saltare la seconda proprio quando comincia a essere diversa.
+  */
+  const coda =
+    p.soglia.statoIva === "limiteSuperato" || p.soglia.statoIva === "uscitaImmediata"
+      ? ` ${p.soglia.messaggioIva}`
+      : "";
   const residuo = imp.limiteForfettario - p.soglia.baseCassa;
-  if (residuo <= 0) return p.soglia.messaggio;
-  return `${p.soglia.messaggio} Hai usato ${percentuale(p.soglia.utilizzoLimite, 0)} del limite di ${interoIt.format(imp.limiteForfettario)} €: puoi ancora incassare ${euro(residuo)}.`;
+  if (residuo <= 0) return `${p.soglia.messaggio}${coda}`;
+  return `${p.soglia.messaggio} Hai usato ${percentuale(p.soglia.utilizzoLimite, 0)} del limite di ${interoIt.format(imp.limiteForfettario)} €: puoi ancora incassare ${euro(residuo)}.${coda}`;
 }
 
 /**

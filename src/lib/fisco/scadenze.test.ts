@@ -198,9 +198,13 @@ describe("scadenzario", () => {
   it("le prossime scadenze partono da oggi", () => {
     const scadenze = scadenzeDi(impostazioniForfettario());
     const prossime = prossimeScadenze(scadenze, "2026-09-01", 3);
-    // Dopo settembre a un forfettario restano due sole scadenze nell'anno:
-    // è una delle ragioni per cui il cruscotto guarda anche all'anno dopo.
-    expect(prossime).toHaveLength(2);
+    /*
+      Dopo settembre a un forfettario ne restano tre, non due: i bolli del
+      secondo e del terzo trimestre — 30 settembre e 30 novembre — prima non
+      c'erano, e con loro mancavano due delle poche scadenze che un forfettario
+      ha davvero.
+    */
+    expect(prossime).toHaveLength(3);
     expect(prossime.every((s) => s.data >= "2026-09-01")).toBe(true);
     expect(prossime[0].data <= prossime[1].data).toBe(true);
 

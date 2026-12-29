@@ -587,10 +587,13 @@ describe("il biennio proposto per un anno", () => {
     expect(concordatoPredefinito(2024).biennio).toBe("2024-2025");
     expect(concordatoPredefinito(2025).biennio).toBe("2025-2026");
     expect(concordatoPredefinito(2026).biennio).toBe("2026-2027");
+    // Dal 2027 c'è un biennio che comincia lì, ed è quello che va proposto:
+    // proporre 2026-2027 farebbe del 2027 un secondo anno, senza maggiorazione.
+    expect(concordatoPredefinito(2027).biennio).toBe("2027-2028");
   });
 
   it("e se nessuno comincia lì, quello che lo contiene", () => {
-    expect(concordatoPredefinito(2027).biennio).toBe("2026-2027");
+    expect(concordatoPredefinito(2028).biennio).toBe("2027-2028");
   });
 
   it("con quel biennio, nel suo primo anno la maggiorazione c'è", () => {

@@ -38,6 +38,7 @@
  * l'unica cosa che non lascia traccia — e la schermata lo dice a parole invece
  * di far finta che le due cause elencate siano tutte.
  */
+import { applicaIva } from "./doppio-binario";
 import { annoDi, giorniTra, meseDi } from "./documenti";
 import { calcolaIva, type LiquidazioneIva, type PeriodoIva } from "./iva";
 import { round2, somma } from "./aritmetica";
@@ -136,7 +137,7 @@ type Ingresso = {
  */
 export function scostamentiIva(ing: Ingresso): ScostamentoPeriodo[] {
   const { impostazioni: imp, parametri: par, fatture, costi, note } = ing;
-  if (imp.regime === "forfettario") return [];
+  if (!applicaIva(imp)) return [];
 
   const anno = imp.anno;
   const mensile = imp.periodicitaIva === "mensile";

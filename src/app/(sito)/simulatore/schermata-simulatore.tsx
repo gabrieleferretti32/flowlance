@@ -3,7 +3,7 @@
 import * as React from "react";
 import { ArrowDown, Lock, ShieldCheck, FileText, UserX } from "lucide-react";
 import { euroTondo } from "@/lib/format";
-import { parametriDi } from "@/lib/fisco/parametri";
+import { annoInAttesa, parametriDi } from "@/lib/fisco/parametri";
 import { derivato } from "@/lib/fisco/derivati/registro";
 import { GESTIONI } from "@/lib/fisco/tipi";
 import type { Gestione } from "@/lib/fisco/tipi";
@@ -182,6 +182,23 @@ export function SchermataSimulatore() {
               Tre risposte e hai il conto: imposte, contributi e scadenze, con lo stesso motore di
               Flowlance.
             </p>
+            {/*
+              Perché il simulatore non è sull'anno nuovo.
+
+              È la domanda di chiunque apra questa pagina a gennaio e legga
+              l'anno prima. La riga compare solo finché l'anno dopo è censito e
+              non definitivo, e sparisce da sola il giorno in cui lo diventa:
+              `ANNO` è già `ANNO_DEFINITIVO_PIU_RECENTE`, quindi il simulatore
+              si sposta senza che nessuno tocchi questa pagina.
+            */}
+            {annoInAttesa() !== null && (
+              <p className="mt-3 max-w-[52ch] text-etichetta text-inchiostro-tenue">
+                Il conto gira sui parametri del {ANNO}, gli ultimi definitivi. Quelli del{" "}
+                {annoInAttesa()} aspettano la Legge di Bilancio e le circolari INPS: appena sono
+                certi, il simulatore passa da sé a quell&apos;anno, doppio binario del forfettario
+                compreso.
+              </p>
+            )}
 
             <ul className="mt-6 flex flex-wrap gap-2">
               {FIDUCIA.map(({ icona: Icona, testo }) => (

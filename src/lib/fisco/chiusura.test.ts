@@ -579,19 +579,29 @@ describe("la chiusura è annullabile", () => {
 // ————————————————————————————————————————————————————————————
 
 describe("parametri provvisori", () => {
-  it("il 2027 eredita i valori del 2026 e lo dichiara", () => {
+  /*
+    Non più «il 2027 eredita il 2026»: non è più vero, e un test che lo
+    asserisse continuerebbe a confermare una frase smessa di valere. Quello che
+    resta vero è che il 2027 **non è definitivo**, e che le sue fonti dicono
+    quale pezzo aspetta che cosa.
+  */
+  it("il 2027 non è definitivo, e le fonti dicono perché", () => {
     expect(PARAMETRI_2027.provvisorio).toBe(true);
     expect(PARAMETRI_2026.provvisorio).toBe(false);
+    // L'imposta sostitutiva è l'esempio di quello che nel 2027 è già certo.
     expect(PARAMETRI_2027.aliquotaSostitutiva).toBe(PARAMETRI_2026.aliquotaSostitutiva);
-    expect(PARAMETRI_2027.limiteForfettario).toBe(PARAMETRI_2026.limiteForfettario);
-    expect(PARAMETRI_2027.fonti.join(" ")).toContain("attesa della Legge di Bilancio 2027");
+    const fonti = PARAMETRI_2027.fonti.join(" ");
+    expect(fonti).toContain("Definitivo");
+    expect(fonti).toContain("Stima");
   });
 
   it("blocca l'export del prospetto finché il flag è attivo", () => {
     const bloccato = esportazioneProspettoConsentita(PARAMETRI_2027);
     expect(bloccato.consentita).toBe(false);
     if (bloccato.consentita) return;
-    expect(bloccato.motivo).toContain("provvisori");
+    expect(bloccato.motivo).toContain("non sono ancora definitivi");
+    // Il motivo dice anche **che cosa** manca, non solo che qualcosa manca.
+    expect(bloccato.motivo).toContain("circolari INPS");
 
     expect(esportazioneProspettoConsentita(PARAMETRI_2026).consentita).toBe(true);
   });

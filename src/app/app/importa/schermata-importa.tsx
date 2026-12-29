@@ -1,5 +1,6 @@
 "use client";
 
+import { applicaIva } from "@/lib/fisco/doppio-binario";
 import * as React from "react";
 import Link from "next/link";
 import { Check, Download, RotateCcw, Upload } from "lucide-react";
@@ -93,7 +94,7 @@ export function SchermataImporta() {
     ripiega su `imp.aliquotaIva` quando la riga non ne porta una.
   */
   const aliquotaPredefinita =
-    calcolo?.impostazioni.regime === "forfettario" ? 0 : (calcolo?.impostazioni.aliquotaIva ?? 0.22);
+    calcolo && applicaIva(calcolo.impostazioni) ? calcolo.impostazioni.aliquotaIva : 0;
 
   async function scegliFile() {
     const testo = await scegliFileTesto("text/csv,.csv,text/plain,.txt");

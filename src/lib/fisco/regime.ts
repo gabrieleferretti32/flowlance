@@ -11,6 +11,7 @@
  * nell'ordine in cui pesano su chi le subisce: prima la fattura che si emette
  * domani, poi l'imposta, poi gli obblighi.
  */
+import { applicaIva } from "./doppio-binario";
 import { aliquota, euro } from "@/lib/format";
 import { derivato } from "./derivati/registro";
 import type { Impostazioni, ParametriAnno, Regime } from "./tipi";
@@ -41,18 +42,39 @@ export function cambiamentiDiRegime(
 }
 
 function versoOrdinario(imp: Impostazioni, par: ParametriAnno): Cambiamento[] {
+  /*
+    Chi applica già l'IVA non la «comincia» passando all'ordinario.
+
+    Per un forfettario con IVA le prime due righe di questo elenco sarebbero
+    false: l'IVA la mette già in fattura e il bollo non lo paga da un pezzo.
+    Dire «ogni fattura riporterà l'IVA» a chi la riporta già è il modo più
+    rapido di far dubitare di tutto il resto dell'elenco.
+  */
+  const giaConIva = applicaIva(imp);
   return [
-    {
-      id: "iva-in-fattura",
-      titolo: `Ogni fattura riporta l'IVA al ${aliquota(par.aliquotaIvaOrdinaria)} e va versata alle scadenze della liquidazione.`,
-      dettaglio:
-        "Il cliente paga di più, ma quella parte non è tua: transita dal tuo conto e va allo Stato. È il motivo per cui il saldo di cassa non è il tuo guadagno.",
-    },
-    {
-      id: "bollo",
-      titolo: `Sparisce il bollo da ${euro(par.importoBollo)}.`,
-      dettaglio: `Si applica solo alle fatture senza IVA sopra ${euro(par.sogliaBollo)}: con l'IVA in fattura non serve più.`,
-    },
+    giaConIva
+      ? {
+          id: "iva-in-fattura",
+          titolo: "L'IVA in fattura non cambia: la applichi già.",
+          dettaglio: `Resta al ${aliquota(par.aliquotaIvaOrdinaria)} e si versa alle stesse scadenze. Quello che cambia è la detrazione sugli acquisti, qui sotto.`,
+        }
+      : {
+          id: "iva-in-fattura",
+          titolo: `Ogni fattura riporta l'IVA al ${aliquota(par.aliquotaIvaOrdinaria)} e va versata alle scadenze della liquidazione.`,
+          dettaglio:
+            "Il cliente paga di più, ma quella parte non è tua: transita dal tuo conto e va allo Stato. È il motivo per cui il saldo di cassa non è il tuo guadagno.",
+        },
+    giaConIva
+      ? {
+          id: "bollo",
+          titolo: "Il bollo resta fuori, come adesso.",
+          dettaglio: `Si applica solo alle fatture senza IVA sopra ${euro(par.sogliaBollo)}, e le tue l'IVA la portano già.`,
+        }
+      : {
+          id: "bollo",
+          titolo: `Sparisce il bollo da ${euro(par.importoBollo)}.`,
+          dettaglio: `Si applica solo alle fatture senza IVA sopra ${euro(par.sogliaBollo)}: con l'IVA in fattura non serve più.`,
+        },
     {
       id: "ritenuta",
       titolo: `Le fatture verso imprese e professionisti subiscono la ritenuta d'acconto del ${aliquota(par.aliquotaRitenuta)}.`,

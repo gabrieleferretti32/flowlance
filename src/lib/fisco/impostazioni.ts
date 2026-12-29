@@ -27,6 +27,19 @@ export function impostazioniPredefinite(par: ParametriAnno): Impostazioni {
     nuovaAttivita: false,
     limiteForfettario: par.limiteForfettario,
     sogliaUscita: par.sogliaUscitaImmediata,
+    /*
+      Le soglie IVA del regime, che fino al 2026 erano le stesse delle imposte.
+      Si copiano come le altre due e per la stessa ragione: `calcolaFattura`
+      non riceve i parametri dell'anno. Vedi `doppio-binario.ts`.
+    */
+    limiteForfettarioIva: par.limiteForfettarioIva,
+    sogliaUscitaIva: par.sogliaUscitaIvaImmediata,
+    /*
+      Nessuna IVA in fattura: è la condizione di ogni forfettario, e resta
+      quella finché non è il fatturato a cambiarla. L'app la propone, non la
+      scrive: una data qui dentro cambia l'IVA di tutte le fatture emesse dopo.
+    */
+    ivaDal: null,
 
     aliquotaIva: par.aliquotaIvaOrdinaria,
     periodicitaIva: "trimestrale",
@@ -152,6 +165,18 @@ export function impostazioniDaPrecedente(
     scaglioniAddizionaleComunale: precedente.scaglioniAddizionaleComunale ?? null,
     esenzioneAddizionaleComunale: precedente.esenzioneAddizionaleComunale ?? 0,
     contributiFissi: precedente.contributiFissi,
+    /*
+      L'IVA, una volta cominciata, continua.
+
+      Chi l'anno scorso applicava l'IVA la applica anche quest'anno: si smette
+      di applicarla uscendo dal forfettario — e allora la applica comunque, da
+      ordinario — oppure quando il fatturato torna sotto la soglia, che è una
+      verifica dell'anno e non un'eredità. Ereditare la data vuol dire che il
+      1° gennaio le fatture escono giuste senza che nessuno debba ricordarsi di
+      niente; non ereditarla vorrebbe dire emettere senza IVA un documento che
+      l'IVA la doveva portare.
+    */
+    ivaDal: precedente.ivaDal ?? null,
     /*
       La cassa si eredita intera: nome, aliquote, minimi e quote fisse sono i
       dati della propria cassa, non risposte da ridare ogni gennaio. Cambiano

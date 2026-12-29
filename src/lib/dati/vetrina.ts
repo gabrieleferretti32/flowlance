@@ -1081,8 +1081,13 @@ const CHIUSURA_ANNO_PRIMA: ChiusuraAnno = {
  * perché è l'alternativa al 30 giugno, non un adempimento in più.
  */
 const SPUNTE: SpuntaAdempimento[] = [
-  ["iva-dicembre-precedente", iso(2, 16)],
-  ["lipe-4t-precedente", iso(3, 31)],
+  /*
+    Il saldo del quarto trimestre e non «l'IVA di dicembre»: la vetrina liquida
+    al trimestre, e chi liquida al trimestre dicembre non lo versa a gennaio.
+    Erano la stessa voce, sbagliata per tutti e due.
+  */
+  ["iva-saldo-4t-precedente", iso(3, 16)],
+  ["lipe-4t-precedente", iso(3, 1)],
   ["dichiarazione-iva", iso(4, 30)],
   ["iva-1t", iso(5, 16)],
   ["lipe-1t", iso(6, 1)],

@@ -52,6 +52,25 @@ export function generaAvvisi(ing: IngressoAvvisi): Avviso[] {
     }
   }
 
+  /*
+    — Soglia IVA ————————————————————————————————————————
+
+    Un avviso suo, accanto a quello del regime e non al posto suo: chi ha
+    superato entrambe le soglie ha due notizie da ricevere, e la seconda — «da
+    oggi le fatture cambiano» — è quella che si vede il giorno dopo. Fino al
+    2026, e con la manovra spenta, `statoIva` è «non applicabile» per tutti e
+    qui non compare niente.
+  */
+  if (p.soglia.statoIva === "uscitaImmediata") {
+    avvisi.push({
+      id: "soglia-iva",
+      tono: "negativo",
+      testo: `${p.soglia.messaggioIva} Imposta la data da cui applicarla nei Parametri: le fatture già emesse non le tocca nessuno al posto tuo.`,
+    });
+  } else if (p.soglia.statoIva === "limiteSuperato") {
+    avvisi.push({ id: "soglia-iva", tono: "attenzione", testo: p.soglia.messaggioIva });
+  }
+
   // — Credito commerciale ————————————————————————————
   const scadute = fatture.filter((f) => f.stato === "scaduto");
   if (scadute.length > 0) {

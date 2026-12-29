@@ -158,7 +158,7 @@ describe("l'export del prospetto e le aliquote non dichiarate", () => {
     const esito = esportazioneProspettoConsentita(PARAMETRI_2027, ordinario);
     expect(esito.consentita).toBe(false);
     if (esito.consentita) return;
-    expect(esito.motivo).toMatch(/provvisori/);
+    expect(esito.motivo).toMatch(/non sono ancora definitivi/);
   });
 
   it("senza impostazioni si comporta come prima", () => {

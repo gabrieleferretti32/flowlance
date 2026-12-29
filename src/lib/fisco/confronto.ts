@@ -7,6 +7,7 @@
  * non detrai l'IVA sugli acquisti, non usi le detrazioni personali e non deduci
  * il fondo pensione.
  */
+import { doppioBinarioPrevisto, limiteIva } from "./doppio-binario";
 import { nonNegativo, rapporto, round2, somma } from "./aritmetica";
 import { interoIt } from "../format";
 import { contributiPrevidenziali, irpefScaglioni } from "./motore";
@@ -40,6 +41,14 @@ export type Confronto = {
   convenienza: "forfettario" | "ordinario" | "pari";
   /** Il forfettario non è applicabile sopra il limite di ricavi. */
   forfettarioApplicabile: boolean;
+  /**
+   * Applicabile sì, ma con l'IVA in fattura.
+   *
+   * È la fascia che dal 2027 sta fra il limite IVA e quello delle imposte: il
+   * regime si può tenere, l'IVA no. Dire solo «applicabile» sarebbe vero e
+   * incompleto, e l'incompleto qui è la parte che poi sorprende.
+   */
+  forfettarioConIva: boolean;
   verdetto: string;
 };
 
@@ -145,6 +154,7 @@ export function confrontaRegimi(
   const ordinario = scenario("ordinario", ing, imp, par);
   const differenzaNetto = round2(forfettario.nettoInTasca - ordinario.nettoInTasca);
   const applicabile = ing.ricavi <= imp.limiteForfettario;
+  const conIva = applicabile && doppioBinarioPrevisto(imp) && ing.ricavi > limiteIva(imp);
 
   let convenienza: Confronto["convenienza"] = "pari";
   if (differenzaNetto > 0) convenienza = "forfettario";
@@ -155,6 +165,19 @@ export function confrontaRegimi(
     verdetto = "Inserisci un valore di ricavi per confrontare i due regimi.";
   } else if (!applicabile) {
     verdetto = `Sopra ${interoIt.format(imp.limiteForfettario)} € di ricavi il forfettario non è applicabile: resta il regime ordinario.`;
+  } else if (conIva) {
+    /*
+      Il verdetto di questa fascia dice due cose, e l'ordine conta: prima che
+      il regime si tiene, poi che le fatture cambiano. Il contrario
+      suonerebbe come una cattiva notizia su un cambio che non c'è.
+    */
+    const vincitore = convenienza === "ordinario" ? "ordinario" : "forfettario";
+    verdetto =
+      `Sopra ${interoIt.format(limiteIva(imp))} € il forfettario resta applicabile, ma con l'IVA in fattura: ` +
+      `imponibile, aliquota e imposta su ogni documento, liquidazioni periodiche e dichiarazione annuale. ` +
+      (convenienza === "pari"
+        ? "Sui numeri i due regimi si equivalgono."
+        : `Sui numeri conviene comunque il regime ${vincitore}: ${interoIt.format(Math.round(Math.abs(differenzaNetto)))} € in più all'anno.`);
   } else if (convenienza === "pari") {
     verdetto = "I due regimi si equivalgono su questi numeri.";
   } else {
@@ -170,6 +193,7 @@ export function confrontaRegimi(
     differenzaNetto,
     convenienza,
     forfettarioApplicabile: applicabile,
+    forfettarioConIva: conIva,
     verdetto,
   };
 }
@@ -184,7 +208,13 @@ export function curvaConfronto(
   par: ParametriAnno,
   opzioni: { da?: number; a?: number; passo?: number } = {},
 ): { ricavi: number; forfettario: number; ordinario: number }[] {
-  const { da = 10_000, a = 100_000, passo = 2_500 } = opzioni;
+  /*
+    Il limite superiore della curva si ricava dalla soglia di uscita e non è
+    più 100.000 fissi: con la manovra il forfettario decade a 115.000, e una
+    curva che si fermava prima tagliava via proprio il tratto in cui la
+    domanda «fin dove posso restare?» ha una risposta.
+  */
+  const { da = 10_000, a = imp.sogliaUscita + 10_000, passo = 2_500 } = opzioni;
   const punti: { ricavi: number; forfettario: number; ordinario: number }[] = [];
   for (let ricavi = da; ricavi <= a; ricavi += passo) {
     const c = confrontaRegimi({ ...ing, ricavi }, imp, par);

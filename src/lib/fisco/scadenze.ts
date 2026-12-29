@@ -1,20 +1,23 @@
 /**
  * Lo scadenzario fiscale dell'anno, con gli importi collegati ai numeri reali.
  *
- * Le voci si filtrano da sole in base al regime e alla gestione previdenziale:
- * chi è in forfettario non deve vedere la LIPE, chi è in Gestione Separata non
- * deve vedere le rate dei contributi fissi degli artigiani.
+ * Le voci si filtrano da sole in base all'IVA e alla gestione previdenziale:
+ * chi la fattura senza IVA non deve vedere la LIPE, chi è in Gestione Separata
+ * non deve vedere le rate dei contributi fissi degli artigiani. Il filtro è
+ * sull'IVA e non sul regime perché dal 2027 un forfettario può applicarla:
+ * `forfettario` resta nel contesto, ma risponde a un'altra domanda.
  *
  * Le date che cadono di sabato, domenica o in un festivo slittano al primo
  * giorno lavorativo successivo.
  */
-import { slittaAGiornoLavorativo } from "./calendario";
+import { applicaIva } from "./doppio-binario";
+import { eFestivo, slittaAGiornoLavorativo } from "./calendario";
 import type { LiquidazioneIva } from "./iva";
 import type { Prospetto } from "./motore";
 import { eGestioneCommerciale, type Impostazioni, type ParametriAnno } from "./tipi";
 import { derivato } from "./derivati/registro";
 import { round2 } from "./aritmetica";
-import { euro } from "@/lib/format";
+import { euro, giornoEMese } from "@/lib/format";
 
 export type Adempimento = {
   id: string;
@@ -36,12 +39,53 @@ type Voce = Omit<Adempimento, "data" | "dataDiCalendario" | "nota"> & {
   giorno: number;
   /** Anno successivo a quello di riferimento. */
   annoDopo?: boolean;
+  /**
+   * La scadenza **non** slitta al primo giorno lavorativo utile.
+   *
+   * Lo slittamento vale per i versamenti e per le comunicazioni all'Agenzia
+   * (art. 7 del D.L. 70/2011): se il 16 cade di domenica si paga il 17 e
+   * nessuno dice niente. Non vale per un termine di decadenza come la domanda
+   * di riduzione contributiva all'INPS, dove il 1° marzo è tardi anche se il
+   * 28 febbraio era una domenica. Mostrare il lunedì sarebbe mostrare una
+   * data in cui la cosa non si può più fare.
+   */
+  nonSlitta?: boolean;
   quando: (ctx: Contesto) => boolean;
 };
+
+/**
+ * L'ultimo giorno di febbraio di quell'anno.
+ *
+ * Il termine del bollo e della LIPE del quarto trimestre è «la fine di
+ * febbraio», che negli anni bisestili è il 29. Scrivere 28 e basta avrebbe
+ * anticipato di un giorno una scadenza su quattro anni — un errore che si
+ * nasconde bene, perché per tre anni di fila sembra giusto.
+ */
+/** L'ultimo giorno lavorativo prima di una data: «mandala entro venerdì». */
+function ultimoLavorativoPrima(dataIso: string): string {
+  let g = dataIso.slice(0, 10);
+  for (let i = 0; i < 10; i++) {
+    g = new Date(new Date(`${g}T00:00:00Z`).getTime() - 86_400_000).toISOString().slice(0, 10);
+    if (!eFestivo(g)) return g;
+  }
+  return g;
+}
+
+function ultimoDiFebbraio(anno: number): number {
+  return new Date(Date.UTC(anno, 2, 0)).getUTCDate();
+}
 
 type Contesto = {
   imp: Impostazioni;
   forfettario: boolean;
+  /**
+   * Se le fatture dell'anno portano l'IVA.
+   *
+   * Separato da `forfettario` perché dal 2027 le due cose si separano: tutte le
+   * voci IVA — liquidazioni, LIPE, dichiarazione annuale, acconto di dicembre —
+   * seguono questa, e il bollo segue il suo contrario. Vedi `doppio-binario.ts`.
+   */
+  conIva: boolean;
   mensile: boolean;
   artigiani: boolean;
 };
@@ -90,6 +134,7 @@ export function scadenzeAnno(
   const ctx: Contesto = {
     imp,
     forfettario: imp.regime === "forfettario",
+    conIva: applicaIva(imp),
     mensile: imp.periodicitaIva === "mensile",
     artigiani: eGestioneCommerciale(imp.gestione),
   };
@@ -117,34 +162,80 @@ export function scadenzeAnno(
   const mese = (indice: number) => iva.mesi[indice]?.totaleDaVersare ?? 0;
 
   const voci: Voce[] = [
+    /*
+      Due scadenze diverse, non una.
+
+      Erano una voce sola il 16 febbraio — «IVA di dicembre e saldo del 4°
+      trimestre» — e non è mai stata una data vera: chi liquida al mese versa
+      dicembre il **16 gennaio**, chi liquida al trimestre chiude il quarto il
+      **16 marzo**, ed è quello che `iva.ts` calcola da sempre. Lo scadenzario
+      metteva in mezzo una terza data che non riguardava nessuno dei due, e a
+      chi liquidava al mese la faceva arrivare un mese tardi.
+    */
     {
-      id: "iva-dicembre-precedente", mese: 2, giorno: 16, categoria: "iva",
-      titolo: "IVA di dicembre e saldo del 4° trimestre dell'anno precedente",
-      importo: null, quando: (c) => !c.forfettario,
+      id: "iva-dicembre-precedente", mese: 1, giorno: 16, categoria: "iva",
+      titolo: "IVA di dicembre dell'anno precedente",
+      importo: null, quando: (c) => c.conIva && c.mensile,
     },
     {
-      id: "bollo-4t-precedente", mese: 3, giorno: 16, categoria: "bollo",
+      id: "iva-saldo-4t-precedente", mese: 3, giorno: 16, categoria: "iva",
+      titolo: "Saldo IVA del 4° trimestre dell'anno precedente",
+      importo: null, quando: (c) => c.conIva && !c.mensile,
+    },
+    /*
+      Il bollo si versa entro la **fine del secondo mese** successivo al
+      trimestre, con la proroga al terzo mese per il primo e il secondo (art. 6
+      del DM 17 giugno 2014): fine febbraio, 31 maggio, 30 settembre, 30
+      novembre. Qui c'era solo il quarto trimestre, datato 16 marzo — una data
+      che non è il termine di nessuno dei quattro — e i primi tre non
+      comparivano affatto: tre scadenze l'anno che l'app non nominava.
+    */
+    {
+      id: "bollo-4t-precedente", mese: 2, giorno: ultimoDiFebbraio(imp.anno), categoria: "bollo",
       titolo: "Imposta di bollo sulle fatture del 4° trimestre precedente",
-      importo: null, quando: (c) => c.forfettario,
+      // Il bollo sostituisce l'IVA: lo deve chi la fattura la emette senza.
+      importo: null, quando: (c) => !c.conIva,
     },
     {
-      id: "lipe-4t-precedente", mese: 3, giorno: 31, categoria: "dichiarazione",
+      id: "bollo-1t", mese: 5, giorno: 31, categoria: "bollo",
+      titolo: "Imposta di bollo sulle fatture del 1° trimestre",
+      importo: null, quando: (c) => !c.conIva,
+    },
+    {
+      id: "bollo-2t", mese: 9, giorno: 30, categoria: "bollo",
+      titolo: "Imposta di bollo sulle fatture del 2° trimestre",
+      importo: null, quando: (c) => !c.conIva,
+    },
+    {
+      id: "bollo-3t", mese: 11, giorno: 30, categoria: "bollo",
+      titolo: "Imposta di bollo sulle fatture del 3° trimestre",
+      importo: null, quando: (c) => !c.conIva,
+    },
+    {
+      /*
+        La LIPE del quarto trimestre si presenta entro **fine febbraio**, non il
+        31 marzo: chi non la manda entro febbraio la salta del tutto, perché da
+        marzo la sostituisce la dichiarazione annuale. Un mese di ritardo
+        suggerito dall'app su una comunicazione che a quel punto non si può più
+        fare.
+      */
+      id: "lipe-4t-precedente", mese: 2, giorno: ultimoDiFebbraio(imp.anno), categoria: "dichiarazione",
       titolo: "LIPE — liquidazioni periodiche del 4° trimestre precedente",
-      importo: null, quando: (c) => !c.forfettario,
+      importo: null, quando: (c) => c.conIva,
     },
     {
       id: "dichiarazione-iva", mese: 4, giorno: 30, categoria: "dichiarazione",
-      titolo: "Dichiarazione IVA annuale", importo: null, quando: (c) => !c.forfettario,
+      titolo: "Dichiarazione IVA annuale", importo: null, quando: (c) => c.conIva,
     },
     {
       id: "iva-1t", mese: 5, giorno: 16, categoria: "iva",
       titolo: "IVA del 1° trimestre", importo: trimestre(0),
-      quando: (c) => !c.forfettario && !c.mensile,
+      quando: (c) => c.conIva && !c.mensile,
     },
     {
       id: "lipe-1t", mese: 5, giorno: 31, categoria: "dichiarazione",
       titolo: "LIPE — liquidazioni del 1° trimestre", importo: null,
-      quando: (c) => !c.forfettario,
+      quando: (c) => c.conIva,
     },
     {
       id: "saldo-e-primo-acconto", mese: 6, giorno: 30, categoria: "imposte",
@@ -158,19 +249,25 @@ export function scadenzeAnno(
       quando: () => true,
     },
     {
-      id: "rinvio-luglio", mese: 7, giorno: 31, categoria: "imposte",
+      /*
+        Il trentesimo giorno dopo il 30 giugno è il **30 luglio**, non il 31:
+        si contano i giorni dal termine, e giugno ne ha trenta. Un giorno di
+        ritardo su un versamento che si sta già facendo in ritardo pagando lo
+        0,40 % per il privilegio.
+      */
+      id: "rinvio-luglio", mese: 7, giorno: 30, categoria: "imposte",
       titolo: "Versamento differito con maggiorazione dello 0,40 %",
       importo: null, quando: () => true,
     },
     {
       id: "iva-2t", mese: 8, giorno: 20, categoria: "iva",
       titolo: "IVA del 2° trimestre", importo: trimestre(1),
-      quando: (c) => !c.forfettario && !c.mensile,
+      quando: (c) => c.conIva && !c.mensile,
     },
     {
       id: "lipe-2t", mese: 9, giorno: 30, categoria: "dichiarazione",
       titolo: "LIPE — liquidazioni del 2° trimestre", importo: null,
-      quando: (c) => !c.forfettario,
+      quando: (c) => c.conIva,
     },
     {
       id: "redditi-pf", mese: 10, giorno: 31, categoria: "dichiarazione",
@@ -180,7 +277,7 @@ export function scadenzeAnno(
     {
       id: "iva-3t", mese: 11, giorno: 16, categoria: "iva",
       titolo: "IVA del 3° trimestre", importo: trimestre(2),
-      quando: (c) => !c.forfettario && !c.mensile,
+      quando: (c) => c.conIva && !c.mensile,
     },
     {
       id: "secondo-acconto", mese: 11, giorno: 30, categoria: "imposte",
@@ -209,11 +306,37 @@ export function scadenzeAnno(
     {
       id: "lipe-3t", mese: 11, giorno: 30, categoria: "dichiarazione",
       titolo: "LIPE — liquidazioni del 3° trimestre", importo: null,
-      quando: (c) => !c.forfettario,
+      quando: (c) => c.conIva,
     },
     {
       id: "acconto-iva", mese: 12, giorno: 27, categoria: "iva",
-      titolo: "Acconto IVA annuale", importo: null, quando: (c) => !c.forfettario,
+      titolo: "Acconto IVA annuale", importo: null, quando: (c) => c.conIva,
+    },
+    /*
+      La domanda per la riduzione contributiva del 35 %.
+
+      Riguarda solo i forfettari iscritti alla gestione artigiani o
+      commercianti, e **scade il 28 febbraio**: chi la manda il 1° marzo la
+      riduzione per quell'anno non ce l'ha, e non c'è rimedio. Non è un
+      versamento e non ha un importo — è un modulo da mandare dal Cassetto
+      previdenziale — ma vale più di parecchi versamenti: è un quarto dei
+      contributi fissi.
+
+      La nota consiglia di non arrivare all'ultimo giorno. Non è prudenza
+      generica: il 28 febbraio cade spesso di sabato o domenica, il portale
+      INPS va in manutenzione nei fine settimana, e un termine di decadenza
+      non slitta al lunedì come fa un versamento.
+    */
+    {
+      id: "riduzione-contributi-35",
+      mese: 2,
+      giorno: ultimoDiFebbraio(imp.anno),
+      categoria: "contributi",
+      titolo: `Domanda di riduzione dei contributi del 35 % per il ${imp.anno}`,
+      importo: null,
+      nonSlitta: true,
+      nota: `Si manda dal Cassetto previdenziale INPS e vale ${euro(round2((derivato("contributiFissi", imp, par).valore ?? 0) * 0.35))} di contributi fissi in meno. È un termine di decadenza: non slitta e non si recupera, quindi mandala entro ${giornoEMese(ultimoLavorativoPrima(`${imp.anno}-02-${ultimoDiFebbraio(imp.anno)}`))}, senza arrivare all'ultimo giorno.`,
+      quando: (c) => c.forfettario && c.artigiani,
     },
   ];
 
@@ -234,7 +357,7 @@ export function scadenzeAnno(
   }
 
   // Liquidazioni mensili: una per ciascun mese, il 16 del mese successivo.
-  if (!ctx.forfettario && ctx.mensile) {
+  if (ctx.conIva && ctx.mensile) {
     for (let m = 0; m < 12; m++) {
       voci.push({
         id: `iva-mensile-${m + 1}`,
@@ -254,7 +377,7 @@ export function scadenzeAnno(
     .map((v) => {
       const anno = imp.anno + (v.annoDopo ? 1 : 0);
       const dataDiCalendario = `${anno}-${String(v.mese).padStart(2, "0")}-${String(v.giorno).padStart(2, "0")}`;
-      const data = slittaAGiornoLavorativo(dataDiCalendario);
+      const data = v.nonSlitta ? dataDiCalendario : slittaAGiornoLavorativo(dataDiCalendario);
       return {
         id: v.id,
         data,
