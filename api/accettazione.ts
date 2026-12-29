@@ -27,6 +27,19 @@ import { registroSuBlob } from "../src/lib/sito/registro-blob";
 
 export default async function accettazione(richiesta: Request): Promise<Response> {
   const magazzino = process.env.BLOB_READ_WRITE_TOKEN;
+
+  /*
+    GET dice soltanto se il magazzino è collegato: sì o no, mai il token.
+    Serve a saperlo **prima** di pubblicare una pagina d'acquisto che senza
+    magazzino non apre il pagamento, invece di scoprirlo dal primo cliente.
+  */
+  if (richiesta.method === "GET") {
+    return new Response(JSON.stringify({ pronto: Boolean(magazzino) }), {
+      status: magazzino ? 200 : 503,
+      headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    });
+  }
+
   const esito = await gestisciAccettazione(
     richiesta,
     { origini: originiAmmesse(DOMINIO, process.env.VERCEL_URL), magazzino },
