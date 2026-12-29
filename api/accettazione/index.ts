@@ -17,15 +17,21 @@
  *   il pagamento. Un acquisto senza la prova di cosa è stato accettato è
  *   esattamente quello che questo giro esiste per evitare.
  *
+ * Sta in una cartella sua per il `tsconfig.json` che ha accanto: con quello
+ * della radice Vercel emette moduli ES con import senza estensione, che Node
+ * non sa caricare, e la funzione risponde 500 prima di eseguire una riga. E si
+ * esporta come `{ fetch }`: un `export default` che è una funzione, Vercel lo
+ * chiama con `(req, res)` di Node, non con una `Request`.
+ *
  * Non c'è nessuna variabile di Stripe: questa funzione non parla con Stripe.
  * L'identificativo torna alla pagina, che lo attacca al Payment Link.
  */
-import { DOMINIO } from "../src/lib/sito/impostazioni";
-import { gestisciAccettazione } from "../src/lib/sito/accettazione-server";
-import { originiAmmesse } from "../src/lib/sito/origini";
-import { registroSuBlob } from "../src/lib/sito/registro-blob";
+import { DOMINIO } from "../../src/lib/sito/impostazioni";
+import { gestisciAccettazione } from "../../src/lib/sito/accettazione-server";
+import { originiAmmesse } from "../../src/lib/sito/origini";
+import { registroSuBlob } from "../../src/lib/sito/registro-blob";
 
-export default async function accettazione(richiesta: Request): Promise<Response> {
+async function accettazione(richiesta: Request): Promise<Response> {
   const magazzino = process.env.BLOB_READ_WRITE_TOKEN;
 
   /*
@@ -56,3 +62,7 @@ export default async function accettazione(richiesta: Request): Promise<Response
     headers: { "content-type": "application/json; charset=utf-8" },
   });
 }
+
+const funzione = { fetch: accettazione };
+
+export default funzione;
